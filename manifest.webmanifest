@@ -1,0 +1,9 @@
+{
+  "name": "Gabaritos",
+  "short_name": "Gabaritos",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fa",
+  "theme_color": "#1f6fb5",
+  "icons": [{ "src": "icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

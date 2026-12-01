@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f6fb5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg">
+<title>Gabaritos</title>
+<style>
+  :root { --azul:#1f6fb5; --azul2:#e8f2fb; --tinta:#1c2733; --cinza:#667585; --linha:#d5dee8; --fundo:#f4f7fa; --ok:#1d8a4e; }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fundo); color:var(--tinta); font-size:18px; }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  header { background:var(--azul); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:22px; flex:1; }
+  header a { color:#fff; font-size:15px; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  .aviso { background:#fff8e1; border:1px solid #ecd58a; border-radius:10px; padding:10px 14px; font-size:15px; margin-bottom:16px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.05em; color:var(--cinza); margin:20px 0 8px; }
+  .abas { display:flex; gap:8px; }
+  .abas button { flex:1; font-weight:700; padding:16px 8px; border-radius:12px; border:2px solid var(--linha); background:#fff; }
+  .abas button[aria-pressed=true] { background:var(--azul); border-color:var(--azul); color:#fff; }
+  .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:10px; }
+  .grade button, .recentes button { font-weight:700; font-size:22px; min-height:68px; border-radius:12px; border:2px solid var(--linha); background:#fff; padding:6px; }
+  .grade button small { display:block; font-size:12px; font-weight:500; color:var(--cinza); }
+  .grade button.tem small { color:var(--ok); font-weight:700; }
+  .grade button[aria-pressed=true] { border-color:var(--azul); background:var(--azul2); }
+  .recentes { display:flex; gap:8px; flex-wrap:wrap; }
+  .recentes button { font-size:16px; min-height:48px; padding:6px 14px; }
+  .carga { margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:15px; color:var(--cinza); }
+  .painel { background:#fff; border:2px solid var(--azul); border-radius:14px; padding:16px; margin-top:16px; }
+  .painel h3 { margin:0 0 4px; font-size:22px; }
+  .abrir { display:block; width:100%; text-align:center; background:var(--azul); color:#fff; border:0; font-weight:700; font-size:22px; padding:18px; border-radius:12px; margin-top:14px; }
+  .linha { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+  label { font-weight:600; }
+  input[type=number] { font:inherit; font-size:22px; width:110px; padding:10px; border:2px solid var(--linha); border-radius:10px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chips button { font-weight:700; padding:10px 16px; border-radius:999px; border:2px solid var(--linha); background:#fff; }
+  .chips button[aria-pressed=true] { background:var(--azul); border-color:var(--azul); color:#fff; }
+  .nota { margin-top:10px; font-size:15px; color:var(--cinza); }
+  .btn { font-weight:700; padding:10px 16px; border-radius:10px; border:2px solid var(--linha); background:#fff; text-decoration:none; color:var(--tinta); font-size:16px; display:inline-block; }
+  .btn.forte { background:var(--ok); border-color:var(--ok); color:#fff; }
+  footer { text-align:center; color:var(--cinza); font-size:13px; padding:24px 16px; }
+  [hidden] { display:none !important; }
+
+  #leitor { position:fixed; inset:0; background:#3a424b; display:flex; flex-direction:column; z-index:10; }
+  .barra { background:#1c2733; color:#fff; display:flex; align-items:center; gap:8px; padding:8px; flex-wrap:wrap; }
+  .barra button { background:#33414f; color:#fff; border:0; border-radius:10px; min-width:52px; min-height:48px; padding:6px 12px; font-weight:700; font-size:18px; }
+  .barra button:disabled { opacity:.35; }
+  .barra .pin { background:var(--ok); }
+  .barra .err, .btn.err { background:#c96a00; border-color:#c96a00; color:#fff; }
+  .barra .sel { background:var(--azul); }
+  .barra .tit { font-weight:700; margin:0 6px; }
+  .barra .pag { min-width:92px; text-align:center; }
+  .barra .vão { flex:1; }
+  #l-msg { background:#fff8e1; color:#4a3d00; padding:8px 12px; font-size:16px; }
+  #l-rolo { flex:1; overflow:auto; -webkit-overflow-scrolling:touch; text-align:center; }
+  #l-tela { display:block; margin:0 auto; background:#fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gabaritos</h1>
+  <a href="https://portal.unidadekumon.com.br" target="portal">Portal do Kumon ↗</a>
+</header>
+<main>
+  <div class="aviso">Uso só da equipe da unidade, para corrigir. Os PDFs ficam guardados neste tablet e não são enviados para a internet.</div>
+
+  <div id="rec-box" hidden>
+    <h2>Abertos por último</h2>
+    <div class="recentes" id="recentes"></div>
+  </div>
+
+  <h2>Disciplina</h2>
+  <div class="abas" id="abas"></div>
+
+  <h2>Estágio</h2>
+  <div class="grade" id="grade"></div>
+  <div class="carga">
+    <button class="btn" id="carregar">📂 Carregar PDFs</button>
+    <span id="carga-info"></span>
+    <input type="file" id="arq-varios" accept="application/pdf,.pdf" multiple hidden>
+    <input type="file" id="arq-um" accept="application/pdf,.pdf" hidden>
+  </div>
+  <div class="carga">
+    <button class="btn" id="carregar-err">\u{1f4ce} Carregar erratas</button>
+    <span id="err-info"></span>
+    <button class="btn" id="apagar-err" hidden>\u{1f5d1} Apagar as erratas</button>
+    <input type="file" id="arq-err" accept="application/pdf,.pdf" multiple hidden>
+  </div>
+
+  <div class="painel" id="painel" hidden>
+    <h3 id="p-titulo"></h3>
+    <div class="linha" id="p-subs-linha" hidden>
+      <label>Estágio do aluno:</label>
+      <div class="chips" id="p-subs"></div>
+    </div>
+    <div class="linha">
+      <label for="folha">Folha nº</label>
+      <input id="folha" type="number" inputmode="numeric" min="1" max="200" placeholder="ex.: 61">
+      <span class="nota" style="margin:0">(em branco = abre onde parou)</span>
+    </div>
+    <button class="abrir" id="p-abrir">Abrir o gabarito</button>
+    <div class="nota" id="p-nota"></div>
+    <div id="p-err-box" hidden>
+      <h2>Erratas deste estágio</h2>
+      <div class="linha" id="p-err" style="margin-top:0"></div>
+    </div>
+    <div class="linha" id="p-acoes"></div>
+  </div>
+</main>
+<footer>Desenvolvido por Kamei Flow</footer>
+
+<div id="leitor" hidden>
+  <div class="barra">
+    <button id="l-voltar">← Voltar</button>
+    <span class="tit" id="l-titulo"></span>
+    <span id="l-partes"></span>
+    <span class="vão"></span>
+    <button id="l-menos" aria-label="Diminuir">−</button>
+    <button id="l-mais" aria-label="Aumentar">＋</button>
+    <button id="l-ant" aria-label="Página anterior">◀</button>
+    <span class="pag" id="l-pag"></span>
+    <button id="l-prox" aria-label="Próxima página">▶</button>
+    <button class="pin" id="l-pin" hidden></button>
+    <button class="err" id="l-err" hidden>⚠️ Errata</button>
+  </div>
+  <div id="l-msg" hidden></div>
+  <div id="l-rolo"><canvas id="l-tela"></canvas></div>
+</div>
+
+<script src="pdf.min.js"></script>
+<script>
+const SITE = "https://gabaritoskumon.web2print.inf.br/index.php?option=com_kumon_assets&view=asset_new&id=";
+// n = nome no botão · slot = nome do arquivo guardado · grupo = estágios dentro do mesmo livro
+// escolhe = a auxiliar escolhe o estágio dentro do livro · partes = PDF em duas partes · site = número no site do Kumon
+const L = (letras, extra) => letras.split("").map(n => ({ n, ...extra }));
+const DISC = [
+  { k:"mat", nome:"Matemática", est:[
+    { n:"3A a A", slot:"3A-A", grupo:["3A","2A","A"], escolhe:1, site:35 },
+    {n:"B",site:36},{n:"C",site:37},{n:"D",site:38},{n:"E",site:39},{n:"F",site:40},{n:"G",site:41},{n:"H",site:43},{n:"I",site:44},
+    ...L("JKLMNO", { partes:2 }) ]},
+  { k:"por", nome:"Português", est:[
+    {n:"3A",site:74},{n:"2A",site:73},
+    {n:"AI",slot:"A1",site:76},{n:"AII",slot:"A2",site:75},{n:"BI",slot:"B1",site:78},{n:"BII",slot:"B2",site:77},
+    {n:"CI",slot:"C1",site:80},{n:"CII",slot:"C2",site:79},{n:"DI",slot:"D1",site:82},{n:"DII",slot:"D2",site:81},
+    {n:"EI",slot:"E1",site:84},{n:"EII",slot:"E2",site:83},{n:"FI",slot:"F1",site:86},{n:"FII",slot:"F2",site:85},
+    {n:"GI",slot:"G1"},{n:"GII",slot:"G2"},{n:"HI",slot:"H1"},{n:"HII",slot:"H2"},{n:"I-I",slot:"I1"},{n:"I-II",slot:"I2"},
+    ...L("JKL") ]},
+  { k:"ing", nome:"Inglês", est:[
+    { n:"5A a 2A", slot:"5A-2A", grupo:["5A","4A","3A","2A"], escolhe:1, site:1 },
+    {n:"A",slot:"ABC",grupo:["A","B","C"],site:3},{n:"B",slot:"ABC",grupo:["A","B","C"],site:5},{n:"C",slot:"ABC",grupo:["A","B","C"],site:7},
+    {n:"D",site:8,novo:127},{n:"E",site:9,novo:128},{n:"F",site:10,novo:129},
+    {n:"G",site:11},{n:"H",site:12},{n:"I",site:13},{n:"J",site:14},{n:"K",site:16},{n:"L",site:18},{n:"M",site:20},{n:"N",site:22},{n:"O",site:24} ]},
+];
+DISC.forEach(d => d.est.forEach(e => { e.slot ||= e.n; e.partes ||= 1; }));
+
+const $ = id => document.getElementById(id);
+const guarda = {
+  ler(k, pad) { try { return JSON.parse(localStorage.getItem(k)) ?? pad; } catch { return pad; } },
+  gravar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let disc = DISC.find(d => d.k === guarda.ler("gab-disc", "mat")) || DISC[0];
+let est = null, sub = "";
+let arquivos = guarda.ler("gab-arquivos", {}); // chave -> { nome, pags }
+let ancoras = guarda.ler("gab-ancoras", {});   // chave -> { bloco: página }
+let ultima = guarda.ler("gab-ultima", {});     // chave -> última página vista
+let recentes = guarda.ler("gab-recentes", []); // [{ k, n }]
+let erratas = guarda.ler("gab-erratas", []);   // [{ c, k, nome, carta, refs: [[estágio, sub, folha]] }]
+
+// ---------- PDFs guardados no aparelho (IndexedDB) ----------
+const banco = new Promise((ok, erro) => {
+  const p = indexedDB.open("gabaritos", 1);
+  p.onupgradeneeded = () => p.result.createObjectStore("pdfs");
+  p.onsuccess = () => ok(p.result); p.onerror = () => erro(p.error);
+});
+const noBanco = (modo, f) => banco.then(db => new Promise((ok, erro) => {
+  const t = db.transaction("pdfs", modo), r = f(t.objectStore("pdfs"));
+  t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => erro(t.error);
+}));
+const chaveDe = (d, e, parte) => d.k + "|" + e.slot + "|" + (e.partes > 1 ? parte : 0);
+const temPdf = (d, e, parte) => !!arquivos[chaveDe(d, e, parte)];
+const temAlgum = (d, e) => [1, 2].slice(0, e.partes).some(p => temPdf(d, e, p));
+async function guardarPdf(chave, arquivo) {
+  await noBanco("readwrite", s => s.put(arquivo, chave));
+  arquivos[chave] = { nome: arquivo.name }; delete ancoras[chave]; delete ultima[chave];
+  guarda.gravar("gab-arquivos", arquivos); guarda.gravar("gab-ancoras", ancoras); guarda.gravar("gab-ultima", ultima);
+}
+async function apagarPdf(chave) {
+  await noBanco("readwrite", s => s.delete(chave));
+  delete arquivos[chave]; guarda.gravar("gab-arquivos", arquivos);
+}
+
+// Descobre o estágio pelo nome do arquivo ("MAT J 1º PARTE.pdf", "LP A II.pdf", "A,B & C.pdf"…)
+function reconhece(d, nome) {
+  let s = nome.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\.PDF$/, "").replace(/-?COMPACTADO/, "");
+  const mp = s.match(/(\d)\D{0,3}PARTE/);
+  const parte = mp ? +mp[1] : 0;
+  s = s.replace(/\(?\d\D{0,3}PARTE.*/, "").replace(/\(\d+\)/g, "").replace(/^(MAT|LP|GABARITO)\s+/, "").trim();
+  let slot = null;
+  if (d.k === "mat") slot = /3A/.test(s) ? "3A-A" : /^[B-O]$/.test(s) ? s : null;
+  if (d.k === "ing") slot = /5A/.test(s) ? "5A-2A" : /^A\W+B\W+C$/.test(s) ? "ABC" : /^[D-O]$/.test(s) ? s : null;
+  if (d.k === "por") {
+    const m = s.replace(/[\s-]/g, "").match(/^([A-L])(I{0,2})$/);
+    if (m) slot = m[1] + (m[2] ? m[2].length : "");
+    if (/^[23]A$/.test(s)) slot = s;
+  }
+  const e = slot && d.est.find(x => x.slot === slot);
+  if (!e) return null;
+  if (e.partes > 1 && !(parte >= 1 && parte <= e.partes)) return null;
+  return chaveDe(d, e, parte);
+}
+
+// ---------- Folha -> página ----------
+const bloco = n => Math.floor((n - 1) / 10) * 10 + 1;
+
+// ---------- Erratas ----------
+// Estágio e folha pelo nome do arquivo ("Erratas CI 131 , CI 171, CII 41 e FII 21.pdf", "LP_GMD_J_171.pdf")
+function refsDaErrata(d, nome) {
+  const s = nome.toUpperCase().normalize("NFD").replace(/[̀-\u036f]/g, "").replace(/\.PDF$/, "").replace(/[_-]/g, " ");
+  const refs = [];
+  for (const m of s.matchAll(/(?<![A-Z0-9])(\dA|[A-O]I{0,2})\s*0*(\d{1,3})(?!\d)/g)) {
+    const e = d.est.find(x => x.n.replace("-", "") === m[1] || (x.escolhe && x.grupo.includes(m[1])));
+    const folha = +m[2];
+    if (!e || folha < 1 || folha > 200) continue;
+    if (!refs.some(r => r[0] === e.n && r[2] === folha)) refs.push([e.n, e.escolhe ? m[1] : "", folha]);
+  }
+  return refs;
+}
+const doEstagio = (m, d, e) => m.refs.filter(r => r[0] === e.n && (!e.escolhe || r[1] === sub));
+// erratas do estágio (e, com folha, só as do mesmo bloco de 10 folhas); as cartas vêm por último
+function erratasDa(d, e, folha) {
+  return erratas.filter(m => m.k === d.k && doEstagio(m, d, e).some(r => !folha || bloco(r[2]) === bloco(folha)))
+    .sort((a, b) => a.carta - b.carta || doEstagio(a, d, e)[0][2] - doEstagio(b, d, e)[0][2]);
+}
+const semPdf = nome => nome.replace(/\.pdf$/i, "");
+// posição da folha dentro do livro (livro com vários estágios: 200 folhas cada)
+function posicao(e, folha) {
+  const g = e.grupo || [e.n], i = Math.max(0, g.indexOf(e.escolhe ? sub : e.n));
+  return { idx: i * 200 + bloco(folha), total: g.length * 200 };
+}
+function parteDa(e, folha) {
+  if (e.partes < 2) return 1;
+  const { idx, total } = posicao(e, folha);
+  return Math.min(e.partes, Math.floor((idx - 1) / (total / e.partes)) + 1);
+}
+// página do bloco: a guardada, ou uma estimativa entre as páginas guardadas mais próximas
+function paginaDe(chave, e, parte, folha, pags) {
+  const { idx, total } = posicao(e, folha);
+  const tam = total / e.partes, ini = (parte - 1) * tam + 1;
+  const a = ancoras[chave] || {};
+  if (a[idx]) return { pag: Math.min(pags, a[idx]), certa: true };
+  const pts = [[ini, Math.min(3, pags)], [ini + tam, pags + 1], ...Object.entries(a).map(([b, p]) => [+b, p])].sort((x, y) => x[0] - y[0]);
+  let antes = pts[0], depois = pts[pts.length - 1];
+  for (const p of pts) { if (p[0] <= idx) antes = p; if (p[0] >= idx) { depois = p; break; } }
+  const f = depois[0] === antes[0] ? 0 : (idx - antes[0]) / (depois[0] - antes[0]);
+  return { pag: Math.max(1, Math.min(pags, Math.floor(antes[1] + f * (depois[1] - antes[1])))), certa: false };
+}
+
+// ---------- Tela inicial ----------
+function botao(texto, apertado, aoTocar) {
+  const b = document.createElement("button");
+  b.type = "button"; b.innerHTML = texto; b.setAttribute("aria-pressed", !!apertado); b.onclick = aoTocar;
+  return b;
+}
+function desenhaAbas() {
+  $("abas").replaceChildren(...DISC.map(d => botao(d.nome, d === disc, () => { disc = d; est = null; guarda.gravar("gab-disc", d.k); tudo(); })));
+}
+function desenhaGrade() {
+  $("grade").replaceChildren(...disc.est.map(e => {
+    const tem = temAlgum(disc, e);
+    const b = botao(e.n + "<small>" + (tem ? "PDF ✓" : e.site ? "site" : "sem PDF") + "</small>", e === est, () => escolhe(disc, e));
+    b.classList.toggle("tem", tem);
+    return b;
+  }));
+  const com = disc.est.filter(e => temAlgum(disc, e)).length;
+  $("carregar").textContent = "📂 Carregar PDFs de " + disc.nome;
+  $("carga-info").textContent = com + " de " + disc.est.length + " estágios com PDF neste tablet.";
+  const ne = erratas.filter(m => m.k === disc.k).length;
+  $("carregar-err").textContent = "\u{1f4ce} Carregar erratas de " + disc.nome;
+  $("err-info").textContent = ne ? ne + " errata(s) neste tablet." : "";
+  $("apagar-err").hidden = !ne;
+}
+function desenhaRecentes() {
+  const itens = recentes.map(r => { const d = DISC.find(x => x.k === r.k); const e = d && d.est.find(x => x.n === r.n); return e && [d, e]; }).filter(Boolean);
+  $("rec-box").hidden = !itens.length;
+  $("recentes").replaceChildren(...itens.map(([d, e]) => botao(d.nome + " " + e.n, false, () => escolhe(d, e))));
+}
+function escolhe(d, e) {
+  disc = d; est = e; sub = e.escolhe ? e.grupo[0] : "";
+  guarda.gravar("gab-disc", d.k);
+  $("folha").value = "";
+  tudo();
+  $("painel").scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
+const folhaDigitada = () => { const n = parseInt($("folha").value, 10); return n >= 1 && n <= 200 ? n : 0; };
+function desenhaPainel() {
+  $("painel").hidden = !est;
+  if (!est) return;
+  $("p-titulo").textContent = disc.nome + " — estágio " + est.n;
+  $("p-subs-linha").hidden = !est.escolhe;
+  $("p-subs").replaceChildren(...(est.escolhe ? est.grupo : []).map(s => botao(s, s === sub, () => { sub = s; desenhaPainel(); })));
+  const tem = temAlgum(disc, est);
+  $("p-abrir").hidden = !tem;
+  const faltam = [1, 2].slice(0, est.partes).filter(p => !temPdf(disc, est, p));
+  const fd = folhaDigitada(), comErrata = fd && erratasDa(disc, est, fd).some(m => !m.carta);
+  $("p-nota").textContent = (!tem ? "Este estágio ainda não tem PDF neste tablet."
+    : faltam.length ? "Falta o PDF da parte " + faltam.join(" e ") + "." : "") +
+    (comErrata ? " ⚠️ Há errata para as folhas " + bloco(fd) + " a " + (bloco(fd) + 9) + " — confira antes de corrigir." : "");
+  const doEst = erratasDa(disc, est, 0), gerais = erratas.filter(m => m.k === disc.k && !m.refs.length);
+  $("p-err-box").hidden = !(doEst.length + gerais.length);
+  $("p-err").replaceChildren(...[...doEst, ...gerais].map(m => {
+    const fs = doEstagio(m, disc, est).map(r => r[2]);
+    const b = botao(!fs.length ? "\u{1f4c4} " + semPdf(m.nome) : (m.carta ? "✉️ Carta — folha " : "⚠️ Folha ") + fs.join(", "), false, () => abrirErrata(m));
+    b.className = "btn" + (fs.length && !m.carta && fd && fs.some(f => bloco(f) === bloco(fd)) ? " err" : "");
+    return b;
+  }));
+  const acoes = [];
+  for (let p = 1; p <= est.partes; p++) {
+    const parte = est.partes > 1 ? " da parte " + p : "", tem1 = temPdf(disc, est, p);
+    const b = botao((tem1 ? "🔁 Trocar o PDF" : "📂 Escolher o PDF") + parte, false, () => { alvoUm = chaveDe(disc, est, p); $("arq-um").click(); });
+    b.className = tem1 ? "btn" : "btn forte"; acoes.push(b);
+    if (tem1) {
+      const x = botao("🗑 Apagar o PDF" + parte, false, async () => {
+        if (!confirm("Apagar deste tablet o PDF de " + disc.nome + " " + est.n + parte + "?")) return;
+        await apagarPdf(chaveDe(disc, est, p)); tudo();
+      });
+      x.className = "btn"; acoes.push(x);
+    }
+  }
+  for (const [id, nome] of [[est.site, "Abrir no site do Kumon ↗"], [est.novo, "No site: " + est.n + " novo ↗"]]) {
+    if (!id) continue;
+    const a = document.createElement("a");
+    a.className = "btn"; a.href = SITE + id; a.target = "gabarito"; a.textContent = nome; acoes.push(a);
+  }
+  $("p-acoes").replaceChildren(...acoes);
+}
+function tudo() { desenhaAbas(); desenhaGrade(); desenhaRecentes(); desenhaPainel(); }
+
+// ---------- Carregar arquivos ----------
+let alvoUm = null;
+$("carregar").onclick = () => $("arq-varios").click();
+$("arq-varios").onchange = async ev => {
+  const lista = [...ev.target.files]; ev.target.value = "";
+  const fora = []; let ok = 0;
+  for (const a of lista) { const c = reconhece(disc, a.name); if (c) { await guardarPdf(c, a); ok++; } else fora.push(a.name); }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  tudo();
+  alert(ok + " PDF(s) de " + disc.nome + " guardado(s) neste tablet." +
+    (fora.length ? "\n\nNão reconheci pelo nome:\n• " + fora.join("\n• ") + "\n\nToque no estágio e use “Escolher o PDF”." : ""));
+};
+$("arq-um").onchange = async ev => {
+  const a = ev.target.files[0]; ev.target.value = "";
+  if (!a || !alvoUm) return;
+  await guardarPdf(alvoUm, a);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  tudo();
+};
+$("carregar-err").onclick = () => $("arq-err").click();
+$("arq-err").onchange = async ev => {
+  const lista = [...ev.target.files]; ev.target.value = "";
+  const gerais = []; let ligadas = 0;
+  for (const a of lista) {
+    const c = "err|" + disc.k + "|" + a.name, refs = refsDaErrata(disc, a.name);
+    await noBanco("readwrite", s => s.put(a, c));
+    erratas = [...erratas.filter(m => m.c !== c), { c, k: disc.k, nome: a.name, carta: /carta/i.test(a.name), refs }];
+    if (refs.length) ligadas++; else gerais.push(a.name);
+  }
+  guarda.gravar("gab-erratas", erratas);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  tudo();
+  if (lista.length) alert(lista.length + " errata(s) de " + disc.nome + " guardada(s) neste tablet.\n" + ligadas + " ligada(s) ao estágio e à folha pelo nome do arquivo." +
+    (gerais.length ? "\n\nSem estágio e folha no nome (aparecem em todos os estágios):\n• " + gerais.join("\n• ") : ""));
+};
+$("apagar-err").onclick = async () => {
+  if (!confirm("Apagar deste tablet todas as erratas de " + disc.nome + "?")) return;
+  for (const m of erratas.filter(m => m.k === disc.k)) await noBanco("readwrite", s => s.delete(m.c));
+  erratas = erratas.filter(m => m.k !== disc.k); guarda.gravar("gab-erratas", erratas);
+  tudo();
+};
+$("folha").oninput = desenhaPainel;
+$("folha").onkeydown = ev => { if (ev.key === "Enter" && !$("p-abrir").hidden) $("p-abrir").click(); };
+$("p-abrir").onclick = () => abrirLeitor(folhaDigitada());
+
+// ---------- Leitor ----------
+pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
+const lei = { doc:null, chave:"", parte:1, pag:1, zoom:1, folha:0, tarefa:null, errata:null, volta:null };
+async function carregaDoc(chave) {
+  if (lei.chave === chave && lei.doc) return;
+  if (lei.doc) lei.doc.destroy();
+  lei.doc = null; lei.chave = chave;
+  const arq = await noBanco("readonly", s => s.get(chave));
+  if (!arq) throw new Error("arquivo não encontrado");
+  lei.doc = await pdfjsLib.getDocument({ data: await arq.arrayBuffer() }).promise;
+}
+// volta = { folha, parte } quando a errata foi aberta de dentro do gabarito
+async function abrirErrata(m, volta) {
+  lei.errata = m; lei.volta = volta || null;
+  $("leitor").hidden = false;
+  $("l-titulo").textContent = (m.carta ? "Carta — " : "Errata — ") + semPdf(m.nome).replace(/^erratas?[ _]*(carta aos orientadores)?[ _]*/i, "");
+  $("l-voltar").textContent = volta ? "← Gabarito" : "← Voltar";
+  $("l-partes").replaceChildren(); $("l-pin").hidden = true; $("l-err").hidden = true;
+  $("l-msg").hidden = false; $("l-msg").textContent = "Abrindo…";
+  try { await carregaDoc(m.c); }
+  catch (e) { $("l-msg").textContent = "Não consegui abrir esta errata (" + (e.message || e) + "). Carregue as erratas de novo."; return; }
+  lei.zoom = 1;
+  irPara(1);
+}
+async function abrirLeitor(folha, parteForcada) {
+  lei.folha = folha; lei.errata = null; lei.volta = null;
+  $("l-voltar").textContent = "← Voltar";
+  let parte = parteForcada || (folha ? parteDa(est, folha) : 1);
+  if (!temPdf(disc, est, parte)) {
+    const outra = [1, 2].slice(0, est.partes).find(p => temPdf(disc, est, p));
+    if (folha && !parteForcada) { alert("Essa folha fica na parte " + parte + ", que ainda não tem PDF neste tablet."); return; }
+    parte = outra;
+  }
+  const chave = chaveDe(disc, est, parte);
+  $("leitor").hidden = false;
+  $("l-titulo").textContent = disc.nome + " " + (est.escolhe ? sub : est.n);
+  $("l-msg").hidden = false; $("l-msg").textContent = "Abrindo…";
+  try {
+    await carregaDoc(chave);
+    arquivos[chave].pags = lei.doc.numPages; guarda.gravar("gab-arquivos", arquivos);
+  } catch (e) {
+    $("l-msg").textContent = "Não consegui abrir este PDF (" + (e.message || e) + "). Volte e escolha o arquivo de novo.";
+    return;
+  }
+  lei.parte = parte; lei.zoom = 1;
+  recentes = [{ k: disc.k, n: est.n }, ...recentes.filter(r => !(r.k === disc.k && r.n === est.n))].slice(0, 6);
+  guarda.gravar("gab-recentes", recentes);
+  $("l-partes").replaceChildren(...(est.partes > 1 ? [1, 2].slice(0, est.partes).filter(p => temPdf(disc, est, p)).map(p => {
+    const b = botao("Parte " + p, false, () => abrirLeitor(lei.folha, p)); b.classList.toggle("sel", p === parte); return b;
+  }) : []));
+  if (folha && parteDa(est, folha) === parte) irPara(paginaDe(chave, est, parte, folha, lei.doc.numPages).pag);
+  else irPara(ultima[chave] || 1);
+}
+function avisoDoLeitor() {
+  const pin = $("l-pin"), msg = $("l-msg");
+  if (lei.errata) { pin.hidden = true; msg.hidden = true; $("l-err").hidden = true; return; }
+  $("l-err").hidden = !(lei.folha && erratasDa(disc, est, lei.folha).some(m => !m.carta));
+  const cabe = lei.folha && parteDa(est, lei.folha) === lei.parte;
+  pin.hidden = !cabe; msg.hidden = true;
+  if (!cabe) return;
+  const b = bloco(lei.folha), nome = "folhas " + b + " a " + (b + 9);
+  const r = paginaDe(lei.chave, est, lei.parte, lei.folha, lei.doc.numPages);
+  if (r.certa && r.pag === lei.pag) { pin.hidden = true; return; }
+  pin.textContent = "📌 " + b + "–" + (b + 9) + " começa aqui";
+  if (!r.certa) {
+    msg.hidden = false;
+    msg.textContent = "Página aproximada das " + nome + ". Ache onde o bloco começa e toque em 📌 — da próxima vez abre direto.";
+  }
+}
+async function irPara(n) {
+  if (!lei.doc) return;
+  lei.pag = Math.max(1, Math.min(lei.doc.numPages, n));
+  if (!lei.errata) { ultima[lei.chave] = lei.pag; guarda.gravar("gab-ultima", ultima); }
+  $("l-pag").textContent = lei.pag + " / " + lei.doc.numPages;
+  $("l-ant").disabled = lei.pag <= 1; $("l-prox").disabled = lei.pag >= lei.doc.numPages;
+  avisoDoLeitor();
+  await desenha();
+  $("l-rolo").scrollTop = 0;
+}
+async function desenha() {
+  const doc = lei.doc, num = lei.pag;
+  const pagina = await doc.getPage(num);
+  if (doc !== lei.doc || num !== lei.pag) return;
+  if (lei.tarefa) { lei.tarefa.cancel(); lei.tarefa = null; }
+  const rolo = $("l-rolo"), tela = $("l-tela");
+  const base = pagina.getViewport({ scale: 1 });
+  const larg = Math.min(rolo.clientWidth, (rolo.clientHeight / base.height) * base.width * 1.6) * lei.zoom;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2, 4096 / larg);
+  const vp = pagina.getViewport({ scale: (larg / base.width) * dpr });
+  tela.width = vp.width; tela.height = vp.height;
+  tela.style.width = larg + "px"; tela.style.height = (larg * base.height / base.width) + "px";
+  lei.tarefa = pagina.render({ canvasContext: tela.getContext("2d"), viewport: vp });
+  try { await lei.tarefa.promise; } catch {}
+}
+function fecharLeitor() {
+  if (lei.errata && lei.volta) { abrirLeitor(lei.volta.folha, lei.volta.parte); return; }
+  $("leitor").hidden = true; tudo();
+}
+$("l-err").onclick = () => abrirErrata(erratasDa(disc, est, lei.folha).find(m => !m.carta), { folha: lei.folha, parte: lei.parte });
+$("l-voltar").onclick = fecharLeitor;
+$("l-ant").onclick = () => irPara(lei.pag - 1);
+$("l-prox").onclick = () => irPara(lei.pag + 1);
+$("l-mais").onclick = () => { lei.zoom = Math.min(4, lei.zoom * 1.25); desenha(); };
+$("l-menos").onclick = () => { lei.zoom = Math.max(0.5, lei.zoom / 1.25); desenha(); };
+$("l-pin").onclick = () => {
+  const { idx } = posicao(est, lei.folha);
+  (ancoras[lei.chave] ||= {})[idx] = lei.pag; guarda.gravar("gab-ancoras", ancoras);
+  avisoDoLeitor();
+};
+// passar a página arrastando o dedo para o lado (quando a página cabe na largura)
+let toque = null;
+$("l-rolo").addEventListener("touchstart", ev => { toque = ev.touches.length === 1 ? [ev.touches[0].clientX, ev.touches[0].clientY] : null; }, { passive:true });
+$("l-rolo").addEventListener("touchend", ev => {
+  if (!toque) return;
+  const dx = ev.changedTouches[0].clientX - toque[0], dy = ev.changedTouches[0].clientY - toque[1];
+  const rolo = $("l-rolo");
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && rolo.scrollWidth <= rolo.clientWidth + 2) irPara(lei.pag + (dx < 0 ? 1 : -1));
+  toque = null;
+}, { passive:true });
+addEventListener("keydown", ev => {
+  if ($("leitor").hidden) return;
+  if (ev.key === "ArrowRight") irPara(lei.pag + 1);
+  if (ev.key === "ArrowLeft") irPara(lei.pag - 1);
+  if (ev.key === "Escape") fecharLeitor();
+});
+addEventListener("resize", () => { if (!$("leitor").hidden) desenha(); });
+
+tudo();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>

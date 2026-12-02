@@ -76,7 +76,7 @@
   <h1>Gabaritos</h1>
   <span id="quem"></span>
   <button id="sair" hidden>Sair</button>
-  <a href="https://portal.unidadekumon.com.br" target="portal">Portal do Kumon ↗</a>
+  <a class="so-adm" hidden href="https://portal.unidadekumon.com.br" target="portal">Portal do Kumon ↗</a>
 </header>
 <main>
   <div class="aviso">Uso só da equipe da unidade, para corrigir. Os gabaritos ficam numa área fechada da unidade: só abre com o PIN da auxiliar ou o login da administradora.</div>
@@ -163,7 +163,7 @@
     </div>
   </div>
 </main>
-<footer>Desenvolvido por Kamei Flow · versão 7</footer>
+<footer>Desenvolvido por Kamei Flow · versão 8</footer>
 
 <div id="leitor" hidden>
   <div class="barra">
@@ -441,7 +441,7 @@ function desenhaAbas() {
 function desenhaGrade() {
   $("grade").replaceChildren(...disc.est.map(e => {
     const tem = temAlgum(disc, e);
-    const b = botao(e.n + "<small>" + (tem ? "PDF ✓" : e.site ? "site" : "sem PDF") + "</small>", e === est, () => escolhe(disc, e));
+    const b = botao(e.n + "<small>" + (tem ? "PDF ✓" : "sem PDF") + "</small>", e === est, () => escolhe(disc, e));
     b.classList.toggle("tem", tem);
     return b;
   }));
@@ -523,7 +523,7 @@ function desenhaPainel() {
   $("p-abrir").hidden = !tem;
   const faltam = [1, 2].slice(0, est.partes).filter(p => !temPdf(disc, est, p));
   const fd = folhaDigitada(), comErrata = fd && erratasDa(disc, est, fd).some(m => !m.carta);
-  $("p-nota").textContent = (!tem ? "A unidade ainda não tem o PDF deste estágio."
+  $("p-nota").textContent = (!tem ? "A unidade ainda não tem o PDF deste estágio." + (adm ? "" : " Avise a orientadora.")
     : faltam.length ? "Falta o PDF da parte " + faltam.join(" e ") + "." : "") +
     (comErrata ? " ⚠️ Há errata para as folhas " + bloco(fd) + " a " + (bloco(fd) + 9) + " — confira antes de corrigir." : "");
   const doEst = erratasDa(disc, est, 0), gerais = erratas.filter(m => m.k === disc.k && !m.refs.length);
@@ -564,8 +564,9 @@ function desenhaPainel() {
     });
     b.className = "btn"; acoes.push(b);
   }
-  for (const [id, nome] of [[est.site, "Abrir no site do Kumon ↗"], [est.novo, "No site: " + est.n + " novo ↗"]]) {
-    if (!id) continue;
+  // O site do Kumon só abre para quem entrou antes pelo Portal (login da orientadora) no mesmo navegador: só a administradora vê.
+  for (const [id, nome] of [[est.site, "No site do Kumon ↗ (entre antes pelo Portal)"], [est.novo, "No site: " + est.n + " novo ↗"]]) {
+    if (!id || !adm) continue;
     const a = document.createElement("a");
     a.className = "btn"; a.href = SITE + id; a.target = "gabarito"; a.textContent = nome; acoes.push(a);
   }
@@ -853,6 +854,7 @@ async function mostraApp() {
 }
 function mostraEntrada() {
   $("quem").textContent = ""; $("sair").hidden = true; $("app").hidden = true; $("entrada").hidden = false; $("leitor").hidden = true;
+  adm = false; for (const b of document.querySelectorAll(".so-adm")) b.hidden = true;
   funcionaria = null; desenhaEntrada(); listaNomes();
 }
 $("e-ok").onclick = entrarAux;

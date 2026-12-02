@@ -1,5 +1,5 @@
 // Guarda o aplicativo no aparelho para abrir sem internet. Ao mudar algo, aumente VERSAO (e o número no rodapé do index.html).
-const VERSAO = "gabaritos-v7";
+const VERSAO = "gabaritos-v8";
 const ARQUIVOS = ["./", "index.html", "pdf.min.js", "pdf.worker.min.js", "supabase.min.js", "manifest.webmanifest", "icone.svg"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));

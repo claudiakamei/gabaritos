@@ -149,6 +149,10 @@
         <input id="folha" type="number" inputmode="numeric" min="1" max="200" placeholder="ex.: 61">
         <span class="nota" style="margin:0">(em branco = abre onde parou)</span>
       </div>
+      <div class="linha" id="p-ed-linha" hidden>
+        <label>Edição do bloquinho:</label>
+        <div class="chips" id="p-eds"></div>
+      </div>
       <button class="abrir" id="p-abrir">Abrir o gabarito</button>
       <div class="nota" id="p-nota"></div>
       <div id="p-err-box" hidden>
@@ -200,7 +204,7 @@ const DISC = [
     ...L("JKL") ]},
   { k:"ing", nome:"Inglês", est:[
     { n:"5A a 2A", slot:"5A-2A", grupo:["5A","4A","3A","2A"], escolhe:1, site:1 },
-    {n:"A",slot:"ABC",grupo:["A","B","C"],site:3},{n:"B",slot:"ABC",grupo:["A","B","C"],site:5},{n:"C",slot:"ABC",grupo:["A","B","C"],site:7},
+    {n:"A",site:3},{n:"B",site:5},{n:"C",site:7},
     {n:"D",site:8,novo:127},{n:"E",site:9,novo:128},{n:"F",site:10,novo:129},
     {n:"G",site:11},{n:"H",site:12},{n:"I",site:13},{n:"J",site:14},{n:"K",site:16},{n:"L",site:18},{n:"M",site:20},{n:"N",site:22},{n:"O",site:24} ]},
 ];
@@ -247,9 +251,15 @@ const noBanco = (modo, f) => banco.then(db => new Promise((ok, erro) => {
   const t = db.transaction("pdfs", modo), r = f(t.objectStore("pdfs"));
   t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => erro(t.error);
 }));
-const chaveDe = (d, e, parte) => d.k + "|" + e.slot + "|" + (e.partes > 1 ? parte : 0);
+// chave do PDF: disciplina|estágio|parte e, quando o nome do arquivo traz o ano, |edição (um estágio pode ter várias edições)
+let edEscolhida = guarda.ler("gab-ed", {});
+const prefixo = (d, e) => d.k + "|" + e.slot + "|";
+const baseDe = (d, e, parte) => prefixo(d, e) + (e.partes > 1 ? parte : 0);
+const edicoes = (d, e) => [...new Set(Object.keys(arquivos).filter(c => c.startsWith(prefixo(d, e))).map(c => c.split("|")[3] || ""))].sort();
+function edDe(d, e) { const l = edicoes(d, e), g = edEscolhida[prefixo(d, e)]; return l.includes(g) ? g : l.length ? l[l.length - 1] : ""; }
+const chaveDe = (d, e, parte, ed = edDe(d, e)) => baseDe(d, e, parte) + (ed ? "|" + ed : "");
 const temPdf = (d, e, parte) => !!arquivos[chaveDe(d, e, parte)];
-const temAlgum = (d, e) => [1, 2].slice(0, e.partes).some(p => temPdf(d, e, p));
+const temAlgum = (d, e) => Object.keys(arquivos).some(c => c.startsWith(prefixo(d, e)));
 const semAcento = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
 const caminhoDe = chave => unidade + "/" + semAcento(chave).replace(/\.pdf$/i, "").replace(/[^A-Za-z0-9]+/g, "_") + ".pdf";
 function gravaListas() {
@@ -298,10 +308,23 @@ async function obterPdf(chave, avisa) {
   if (avisa) avisa();
   const r = await sb.storage.from("gabaritos").download(a.caminho);
   if (r.error) throw new Error(semRede(r.error) ? "sem internet e este PDF ainda não foi baixado neste aparelho" : falha(r.error));
-  await noBanco("readwrite", s => s.put(r.data, chave));
-  baixados[chave] = a.v; guarda.gravar("gab-baixados", baixados);
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  await guardaNoAparelho(chave, r.data, a.v);
   return r.data;
+}
+// Guarda a cópia neste aparelho. Sem espaço: apaga as outras cópias e tenta de novo; se ainda não couber, segue sem guardar.
+async function guardaNoAparelho(chave, dados, v) {
+  for (const tentativa of [1, 2]) {
+    try {
+      await noBanco("readwrite", s => s.put(dados, chave));
+      baixados[chave] = v; guarda.gravar("gab-baixados", baixados);
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+      return;
+    } catch (e) {
+      delete baixados[chave];
+      if (tentativa === 1) { try { await noBanco("readwrite", s => s.clear()); } catch {} baixados = {}; }
+      guarda.gravar("gab-baixados", baixados);
+    }
+  }
 }
 // Só a administradora: envia para a área fechada da unidade
 async function guardarPdf(chave, arquivo) {
@@ -311,9 +334,8 @@ async function guardarPdf(chave, arquivo) {
   const linha = await sb.from("gabarito_files").upsert({ unit_id: unidade, chave, nome: arquivo.name, caminho, tamanho: arquivo.size, updated_at: v });
   if (linha.error) throw linha.error;
   await sb.from("gabarito_anchors").delete().eq("unit_id", unidade).eq("chave", chave);
-  await noBanco("readwrite", s => s.put(arquivo, chave));
-  arquivos[chave] = { nome: arquivo.name, caminho, tam: arquivo.size, v }; baixados[chave] = v;
-  delete ancoras[chave]; delete ultima[chave];
+  arquivos[chave] = { nome: arquivo.name, caminho, tam: arquivo.size, v };
+  delete baixados[chave]; delete ancoras[chave]; delete ultima[chave];
   montaErratas(); gravaListas();
 }
 async function apagarPdf(chave) {
@@ -323,30 +345,38 @@ async function apagarPdf(chave) {
   const l = await sb.from("gabarito_files").delete().eq("unit_id", unidade).eq("chave", chave);
   if (l.error) throw l.error;
   await sb.from("gabarito_anchors").delete().eq("unit_id", unidade).eq("chave", chave);
-  await noBanco("readwrite", s => s.delete(chave));
+  try { await noBanco("readwrite", s => s.delete(chave)); } catch {}
   delete arquivos[chave]; delete baixados[chave]; delete ancoras[chave];
   montaErratas(); gravaListas();
 }
 const igual = (chave, arquivo) => arquivos[chave] && arquivos[chave].nome === arquivo.name && arquivos[chave].tam === arquivo.size;
 
 // Descobre o estágio pelo nome do arquivo ("MAT J 1º PARTE.pdf", "LP A II.pdf", "A,B & C.pdf"…)
+// Também "gabarito matematica N 2019 parte 2.pdf", "gabarito portugues G I 2017.pdf", "gabarito ingles F dezembro 2004.pdf":
+// o ano vira a edição. Devolve a chave, "avulso" (folhas soltas de um estágio, ex.: "gabarito portugues CII 41.pdf") ou null.
+const SOBRAS = "GABARITOS?|MATEMATICA|MAT|LP|PORTUGUES|INGLES|NOVO|DE|JANEIRO|FEVEREIRO|MARCO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO|JAN|FEV|ABR|JUN|JUL|AGO|SET|OUT|NOV|DEZ";
 function reconhece(d, nome) {
-  let s = semAcento(nome.toUpperCase()).replace(/\.PDF$/, "").replace(/-?COMPACTADO/, "");
-  const mp = s.match(/(\d)\D{0,3}PARTE/);
-  const parte = mp ? +mp[1] : 0;
-  s = s.replace(/\(?\d\D{0,3}PARTE.*/, "").replace(/\(\d+\)/g, "").replace(/^(MAT|LP|GABARITO)\s+/, "").trim();
+  let s = semAcento(nome.toUpperCase()).replace(/\.PDF$/, "").replace(/-?COMPACTADO/, "").replace(/\(\d+\)/g, " ");
+  const ano = (s.match(/\b(19|20)\d\d\b/) || [""])[0];
+  s = s.replace(/\b(19|20)\d\d\b/g, " ");
+  const mp = s.match(/PARTE\s*(\d)|(\d)\D{0,3}PARTE/);
+  const parte = mp ? +(mp[1] || mp[2]) : /PRIMEIRA\s+PARTE/.test(s) ? 1 : /SEGUNDA\s+PARTE/.test(s) ? 2 : 0;
+  s = s.replace(/PARTE\s*\d|\d\D{0,3}PARTE|(PRIMEIRA|SEGUNDA)\s+PARTE/g, " ").replace(/[()]/g, " ")
+    .replace(new RegExp("\\b(" + SOBRAS + ")\\b", "g"), " ").replace(/\s+/g, " ").trim();
+  if (/(?<![A-Z0-9])\d{1,3}(?![A-Z0-9])/.test(s)) return "avulso";
   let slot = null;
   if (d.k === "mat") slot = /3A/.test(s) ? "3A-A" : /^[B-O]$/.test(s) ? s : null;
-  if (d.k === "ing") slot = /5A/.test(s) ? "5A-2A" : /^A\W+B\W+C$/.test(s) ? "ABC" : /^[D-O]$/.test(s) ? s : null;
+  if (d.k === "ing") slot = /5A/.test(s) ? "5A-2A" : /^[A-O]$/.test(s) ? s : null;
   if (d.k === "por") {
-    const m = s.replace(/[\s-]/g, "").match(/^([A-L])(I{0,2})$/);
-    if (m) slot = m[1] + (m[2] ? m[2].length : "");
-    if (/^[23]A$/.test(s)) slot = s;
+    const c = s.replace(/[\s-]/g, ""), m = c.match(/^([A-HJ-L])(I{0,2}|[12])$/);
+    if (c === "II" || c === "III") slot = "I" + (c.length - 1);          // "I I" = I-I, "I II" = I-II
+    else if (m) slot = m[1] + (/\d/.test(m[2]) ? m[2] : m[2] ? m[2].length : "");
+    else if (/^[23]A$/.test(c)) slot = c;
   }
   const e = slot && d.est.find(x => x.slot === slot);
   if (!e) return null;
   if (e.partes > 1 && !(parte >= 1 && parte <= e.partes)) return null;
-  return chaveDe(d, e, parte);
+  return chaveDe(d, e, parte, ano);
 }
 
 // ---------- Folha -> página ----------
@@ -355,13 +385,17 @@ const bloco = n => Math.floor((n - 1) / 10) * 10 + 1;
 // ---------- Erratas ----------
 // Estágio e folha pelo nome do arquivo ("Erratas CI 131 , CI 171, CII 41 e FII 21.pdf", "LP_GMD_J_171.pdf")
 function refsDaErrata(d, nome) {
-  const s = semAcento(nome.toUpperCase()).replace(/\.PDF$/, "").replace(/[_-]/g, " ");
+  // também várias folhas depois do estágio: "gabarito portugues AII 51 101 191.pdf", "FI 2013 91 e 191"
+  const s = semAcento(nome.toUpperCase()).replace(/\.PDF$/, "").replace(/[_-]/g, " ").replace(/\b(19|20)\d\d\b/g, " ");
   const refs = [];
-  for (const m of s.matchAll(/(?<![A-Z0-9])(\dA|[A-O]I{0,2})\s*0*(\d{1,3})(?!\d)/g)) {
+  for (const m of s.matchAll(/(?<![A-Z0-9])(\dA|[A-O]I{0,2})\s*((?:\d{1,3}(?!\d)(?:\s*,\s*(?=\d)|\s+E\s+(?=\d)|\s+(?=\d))?)+)/g)) {
     const e = d.est.find(x => x.n.replace("-", "") === m[1] || (x.escolhe && x.grupo.includes(m[1])));
-    const folha = +m[2];
-    if (!e || folha < 1 || folha > 200) continue;
-    if (!refs.some(r => r[0] === e.n && r[2] === folha)) refs.push([e.n, e.escolhe ? m[1] : "", folha]);
+    if (!e) continue;
+    for (const n of m[2].match(/\d+/g)) {
+      const folha = +n;
+      if (folha < 1 || folha > 200) continue;
+      if (!refs.some(r => r[0] === e.n && r[2] === folha)) refs.push([e.n, e.escolhe ? m[1] : "", folha]);
+    }
   }
   return refs;
 }
@@ -473,7 +507,9 @@ function desenhaPainel() {
   $("p-titulo").textContent = disc.nome + " — estágio " + est.n;
   $("p-subs-linha").hidden = !est.escolhe;
   $("p-subs").replaceChildren(...(est.escolhe ? est.grupo : []).map(s => botao(s, s === sub, () => { sub = s; desenhaPainel(); })));
-  const tem = temAlgum(disc, est);
+  const tem = temAlgum(disc, est), eds = edicoes(disc, est), edA = edDe(disc, est);
+  $("p-ed-linha").hidden = eds.length < 2;
+  $("p-eds").replaceChildren(...eds.map(x => botao(x || "sem ano", x === edA, () => { edEscolhida[prefixo(disc, est)] = x; guarda.gravar("gab-ed", edEscolhida); desenhaPainel(); })));
   $("p-abrir").hidden = !tem;
   const faltam = [1, 2].slice(0, est.partes).filter(p => !temPdf(disc, est, p));
   const fd = folhaDigitada(), comErrata = fd && erratasDa(disc, est, fd).some(m => !m.carta);
@@ -499,12 +535,24 @@ function desenhaPainel() {
     b.className = tem1 ? "btn" : "btn forte"; acoes.push(b);
     if (tem1) {
       const x = botao("🗑 Apagar o PDF" + parte, false, async () => {
-        if (!confirm("Apagar da unidade o PDF de " + disc.nome + " " + est.n + parte + "? Ele some de todos os tablets.")) return;
+        if (!confirm("Apagar da unidade o PDF de " + disc.nome + " " + est.n + parte + (edA ? " (" + edA + ")" : "") + "? Ele some de todos os tablets.")) return;
         try { await apagarPdf(chaveDe(disc, est, p)); } catch (e) { alert("Não consegui apagar: " + falha(e)); }
         tudo();
       });
       x.className = "btn"; acoes.push(x);
     }
+  }
+  if (adm && tem) {
+    const b = botao("➕ Outra edição…", false, () => {
+      const ano = (prompt("Ano da outra edição deste estágio (ex.: 2019):") || "").trim();
+      if (!ano) return;
+      if (!/^(19|20)\d\d$/.test(ano)) { alert("Digite o ano com 4 números, por exemplo 2019."); return; }
+      let p = 1;
+      if (est.partes > 1) { p = +(prompt("Parte 1 ou parte 2?") || "").trim(); if (p !== 1 && p !== 2) return; }
+      alvoUm = baseDe(disc, est, p) + "|" + ano; edEscolhida[prefixo(disc, est)] = ano; guarda.gravar("gab-ed", edEscolhida);
+      $("arq-um").click();
+    });
+    b.className = "btn"; acoes.push(b);
   }
   for (const [id, nome] of [[est.site, "Abrir no site do Kumon ↗"], [est.novo, "No site: " + est.n + " novo ↗"]]) {
     if (!id) continue;
@@ -536,10 +584,14 @@ async function envia(lista, oQue) {
 $("carregar").onclick = () => $("arq-varios").click();
 $("arq-varios").onchange = async ev => {
   const arqs = [...ev.target.files]; ev.target.value = "";
-  const fora = [], lista = [];
-  for (const a of arqs) { const c = reconhece(disc, a.name); if (c) lista.push([c, a]); else fora.push(a.name); }
-  const d = disc, r = await envia(lista, "PDF(s) de " + d.nome);
-  if (r) alert(r + (fora.length ? "\n\nNão reconheci pelo nome:\n• " + fora.join("\n• ") + "\n\nToque no estágio e use “Escolher o PDF”." : ""));
+  const fora = [], lista = [], d = disc; let avulsos = 0;
+  for (const a of arqs) {
+    const c = reconhece(d, a.name);
+    if (c === "avulso") { lista.push(["err|" + d.k + "|" + a.name, a]); avulsos++; }
+    else if (c) lista.push([c, a]); else fora.push(a.name);
+  }
+  const r = await envia(lista, "PDF(s) de " + d.nome);
+  if (r) alert(r + (avulsos ? "\n\n" + avulsos + " arquivo(s) com folhas soltas (ex.: “CII 41”) ficam junto das erratas do estágio." : "") + (fora.length ?"\n\nNão reconheci pelo nome:\n• " + fora.join("\n• ") + "\n\nToque no estágio e use “Escolher o PDF”." : ""));
 };
 $("arq-um").onchange = async ev => {
   const a = ev.target.files[0]; ev.target.value = "";
@@ -612,7 +664,7 @@ async function abrirLeitor(folha, parteForcada) {
   }
   const chave = chaveDe(disc, est, parte);
   $("leitor").hidden = false;
-  $("l-titulo").textContent = disc.nome + " " + (est.escolhe ? sub : est.n);
+  $("l-titulo").textContent = disc.nome + " " + (est.escolhe ? sub : est.n) + (edDe(disc, est) ? " (" + edDe(disc, est) + ")" : "");
   $("l-msg").hidden = false; $("l-msg").textContent = "Abrindo…";
   try {
     await carregaDoc(chave);

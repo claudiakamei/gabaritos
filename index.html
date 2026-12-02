@@ -482,6 +482,16 @@ function desenhaTestes() {
       });
       b.className = "btn"; return b;
     }));
+    if (apagandoTeste && itens.length > 1) {
+      const todos = botao("🗑 Apagar todos os " + itens.length + " desta parte", false, async () => {
+        if (!confirm("Apagar da unidade os " + itens.length + " arquivos de “" + titulo + "” de " + disc.nome + "? Eles somem de todos os tablets.")) return;
+        const info = $("envio"); info.hidden = false;
+        try { for (const [i, t] of itens.entries()) { info.textContent = "Apagando " + (i + 1) + " de " + itens.length + "…"; await apagarPdf(t.c); } }
+        catch (e) { alert("Não consegui apagar todos: " + falha(e)); }
+        info.hidden = true; tudo();
+      });
+      todos.className = "btn err"; l.append(todos);
+    }
     partes.push(h, l);
   }
   if (!meus.length) { const n = document.createElement("div"); n.className = "nota"; n.textContent = "A unidade ainda não tem testes de " + disc.nome + "."; partes.push(n); }

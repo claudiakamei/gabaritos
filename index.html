@@ -17,6 +17,8 @@
   header { background:var(--azul); color:#fff; padding:14px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
   header h1 { margin:0; font-size:22px; flex:1; }
   header a { color:#fff; font-size:15px; }
+  header span { font-size:15px; }
+  header button { background:rgba(255,255,255,.18); color:#fff; border:0; border-radius:8px; padding:8px 12px; font-size:15px; }
   main { max-width:1000px; margin:0 auto; padding:16px; }
   .aviso { background:#fff8e1; border:1px solid #ecd58a; border-radius:10px; padding:10px 14px; font-size:15px; margin-bottom:16px; }
   h2 { font-size:15px; text-transform:uppercase; letter-spacing:.05em; color:var(--cinza); margin:20px 0 8px; }
@@ -28,6 +30,8 @@
   .grade button small { display:block; font-size:12px; font-weight:500; color:var(--cinza); }
   .grade button.tem small { color:var(--ok); font-weight:700; }
   .grade button[aria-pressed=true] { border-color:var(--azul); background:var(--azul2); }
+  .grade.nomes { grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); }
+  .grade.nomes button { font-size:18px; }
   .recentes { display:flex; gap:8px; flex-wrap:wrap; }
   .recentes button { font-size:16px; min-height:48px; padding:6px 14px; }
   .carga { margin-top:12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:15px; color:var(--cinza); }
@@ -36,13 +40,19 @@
   .abrir { display:block; width:100%; text-align:center; background:var(--azul); color:#fff; border:0; font-weight:700; font-size:22px; padding:18px; border-radius:12px; margin-top:14px; }
   .linha { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
   label { font-weight:600; }
-  input[type=number] { font:inherit; font-size:22px; width:110px; padding:10px; border:2px solid var(--linha); border-radius:10px; }
+  input[type=number], input[type=password], input[type=email] { font:inherit; font-size:22px; width:110px; padding:10px; border:2px solid var(--linha); border-radius:10px; }
+  input[type=password] { width:170px; }
+  input[type=email], input.larga { width:min(100%,320px); }
   .chips { display:flex; gap:8px; flex-wrap:wrap; }
   .chips button { font-weight:700; padding:10px 16px; border-radius:999px; border:2px solid var(--linha); background:#fff; }
   .chips button[aria-pressed=true] { background:var(--azul); border-color:var(--azul); color:#fff; }
   .nota { margin-top:10px; font-size:15px; color:var(--cinza); }
+  .erro { color:#b3261e; font-weight:600; }
   .btn { font-weight:700; padding:10px 16px; border-radius:10px; border:2px solid var(--linha); background:#fff; text-decoration:none; color:var(--tinta); font-size:16px; display:inline-block; }
   .btn.forte { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .btn:disabled { opacity:.5; }
+  details { margin-top:22px; font-size:16px; }
+  summary { cursor:pointer; color:var(--cinza); }
   footer { text-align:center; color:var(--cinza); font-size:13px; padding:24px 16px; }
   [hidden] { display:none !important; }
 
@@ -64,52 +74,78 @@
 <body>
 <header>
   <h1>Gabaritos</h1>
+  <span id="quem"></span>
+  <button id="sair" hidden>Sair</button>
   <a href="https://portal.unidadekumon.com.br" target="portal">Portal do Kumon ↗</a>
 </header>
 <main>
-  <div class="aviso">Uso só da equipe da unidade, para corrigir. Os PDFs ficam guardados neste tablet e não são enviados para a internet.</div>
+  <div class="aviso">Uso só da equipe da unidade, para corrigir. Os gabaritos ficam numa área fechada da unidade: só abre com o PIN da auxiliar ou o login da administradora.</div>
 
-  <div id="rec-box" hidden>
-    <h2>Abertos por último</h2>
-    <div class="recentes" id="recentes"></div>
+  <div id="entrada" hidden>
+    <div class="painel">
+      <h3>Quem vai corrigir?</h3>
+      <div class="linha"><div class="chips" id="e-unid"></div></div>
+      <div class="nota" id="e-dica"></div>
+      <div class="grade nomes" id="e-nomes" style="margin-top:12px"></div>
+      <div class="linha" id="e-pin-linha" hidden>
+        <label for="e-pin">PIN de <span id="e-quem"></span></label>
+        <input id="e-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+        <button class="btn forte" id="e-ok">Entrar</button>
+      </div>
+      <div class="nota erro" id="e-msg"></div>
+      <details>
+        <summary>Sou a administradora</summary>
+        <div class="linha"><label for="a-email">E-mail</label><input id="a-email" type="email" autocomplete="username"></div>
+        <div class="linha"><label for="a-senha">Senha</label><input id="a-senha" class="larga" type="password" autocomplete="current-password"></div>
+        <div class="linha"><button class="btn forte" id="a-ok">Entrar como administradora</button></div>
+      </details>
+    </div>
   </div>
 
-  <h2>Disciplina</h2>
-  <div class="abas" id="abas"></div>
+  <div id="app" hidden>
+    <div id="rec-box" hidden>
+      <h2>Abertos por último</h2>
+      <div class="recentes" id="recentes"></div>
+    </div>
 
-  <h2>Estágio</h2>
-  <div class="grade" id="grade"></div>
-  <div class="carga">
-    <button class="btn" id="carregar">📂 Carregar PDFs</button>
-    <span id="carga-info"></span>
-    <input type="file" id="arq-varios" accept="application/pdf,.pdf" multiple hidden>
-    <input type="file" id="arq-um" accept="application/pdf,.pdf" hidden>
-  </div>
-  <div class="carga">
-    <button class="btn" id="carregar-err">\u{1f4ce} Carregar erratas</button>
-    <span id="err-info"></span>
-    <button class="btn" id="apagar-err" hidden>\u{1f5d1} Apagar as erratas</button>
-    <input type="file" id="arq-err" accept="application/pdf,.pdf" multiple hidden>
-  </div>
+    <h2>Disciplina</h2>
+    <div class="abas" id="abas"></div>
 
-  <div class="painel" id="painel" hidden>
-    <h3 id="p-titulo"></h3>
-    <div class="linha" id="p-subs-linha" hidden>
-      <label>Estágio do aluno:</label>
-      <div class="chips" id="p-subs"></div>
+    <h2>Estágio</h2>
+    <div class="grade" id="grade"></div>
+    <div class="carga">
+      <button class="btn so-adm" id="carregar">📂 Enviar PDFs</button>
+      <span id="carga-info"></span>
+      <input type="file" id="arq-varios" accept="application/pdf,.pdf" multiple hidden>
+      <input type="file" id="arq-um" accept="application/pdf,.pdf" hidden>
     </div>
-    <div class="linha">
-      <label for="folha">Folha nº</label>
-      <input id="folha" type="number" inputmode="numeric" min="1" max="200" placeholder="ex.: 61">
-      <span class="nota" style="margin:0">(em branco = abre onde parou)</span>
+    <div class="carga">
+      <button class="btn so-adm" id="carregar-err">📎 Enviar erratas</button>
+      <span id="err-info"></span>
+      <button class="btn so-adm" id="apagar-err" hidden>🗑 Apagar as erratas</button>
+      <input type="file" id="arq-err" accept="application/pdf,.pdf" multiple hidden>
     </div>
-    <button class="abrir" id="p-abrir">Abrir o gabarito</button>
-    <div class="nota" id="p-nota"></div>
-    <div id="p-err-box" hidden>
-      <h2>Erratas deste estágio</h2>
-      <div class="linha" id="p-err" style="margin-top:0"></div>
+    <div class="nota" id="envio" hidden></div>
+
+    <div class="painel" id="painel" hidden>
+      <h3 id="p-titulo"></h3>
+      <div class="linha" id="p-subs-linha" hidden>
+        <label>Estágio do aluno:</label>
+        <div class="chips" id="p-subs"></div>
+      </div>
+      <div class="linha">
+        <label for="folha">Folha nº</label>
+        <input id="folha" type="number" inputmode="numeric" min="1" max="200" placeholder="ex.: 61">
+        <span class="nota" style="margin:0">(em branco = abre onde parou)</span>
+      </div>
+      <button class="abrir" id="p-abrir">Abrir o gabarito</button>
+      <div class="nota" id="p-nota"></div>
+      <div id="p-err-box" hidden>
+        <h2>Erratas deste estágio</h2>
+        <div class="linha" id="p-err" style="margin-top:0"></div>
+      </div>
+      <div class="linha" id="p-acoes"></div>
     </div>
-    <div class="linha" id="p-acoes"></div>
   </div>
 </main>
 <footer>Desenvolvido por Kamei Flow</footer>
@@ -133,6 +169,7 @@
 </div>
 
 <script src="pdf.min.js"></script>
+<script src="supabase.min.js"></script>
 <script>
 const SITE = "https://gabaritoskumon.web2print.inf.br/index.php?option=com_kumon_assets&view=asset_new&id=";
 // n = nome no botão · slot = nome do arquivo guardado · grupo = estágios dentro do mesmo livro
@@ -165,11 +202,27 @@ const guarda = {
 };
 let disc = DISC.find(d => d.k === guarda.ler("gab-disc", "mat")) || DISC[0];
 let est = null, sub = "";
-let arquivos = guarda.ler("gab-arquivos", {}); // chave -> { nome, pags }
+// O que a unidade tem na área fechada (cópia da lista, para abrir sem internet o que já foi baixado)
+let arquivos = guarda.ler("gab-arquivos", {}); // chave -> { nome, caminho, tam, v, pags }
 let ancoras = guarda.ler("gab-ancoras", {});   // chave -> { bloco: página }
 let ultima = guarda.ler("gab-ultima", {});     // chave -> última página vista
 let recentes = guarda.ler("gab-recentes", []); // [{ k, n }]
 let erratas = guarda.ler("gab-erratas", []);   // [{ c, k, nome, carta, refs: [[estágio, sub, folha]] }]
+let baixados = guarda.ler("gab-baixados", {}); // chave -> versão guardada neste aparelho
+
+// ---------- Banco da unidade (o mesmo do Kamei Flow) ----------
+const SB_URL = "https://nisphvteypbggluwgjfw.supabase.co";
+const SB_KEY = "sb_publishable_cnQ3UQxFOWGwyx_67M9kTA_tvS17QMo"; // chave pública; quem protege é o login
+const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:false, storageKey:"gabaritos-auth" } });
+const UNIDADES = [
+  { id:"473835fa-03d9-424a-87d8-eddfadf6dab3", nome:"Mata da Praia" },
+  { id:"ff5324fd-ba5a-4a36-8426-33bb8cf4fd70", nome:"Maruípe" },
+  { id:"a85b014a-7566-42de-983a-04a75ad8c1b9", nome:"Jardim da Penha" },
+];
+let unidade = guarda.ler("gab-unidade", ""); // unidade de quem entrou
+let adm = false;
+const falha = e => (e && (e.message || e.error_description)) || String(e);
+const semRede = e => /fetch|network|load failed/i.test(falha(e));
 
 // ---------- PDFs guardados no aparelho (IndexedDB) ----------
 const banco = new Promise((ok, erro) => {
@@ -184,19 +237,73 @@ const noBanco = (modo, f) => banco.then(db => new Promise((ok, erro) => {
 const chaveDe = (d, e, parte) => d.k + "|" + e.slot + "|" + (e.partes > 1 ? parte : 0);
 const temPdf = (d, e, parte) => !!arquivos[chaveDe(d, e, parte)];
 const temAlgum = (d, e) => [1, 2].slice(0, e.partes).some(p => temPdf(d, e, p));
-async function guardarPdf(chave, arquivo) {
-  await noBanco("readwrite", s => s.put(arquivo, chave));
-  arquivos[chave] = { nome: arquivo.name }; delete ancoras[chave]; delete ultima[chave];
+const semAcento = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+const caminhoDe = chave => unidade + "/" + semAcento(chave).replace(/\.pdf$/i, "").replace(/[^A-Za-z0-9]+/g, "_") + ".pdf";
+function gravaListas() {
   guarda.gravar("gab-arquivos", arquivos); guarda.gravar("gab-ancoras", ancoras); guarda.gravar("gab-ultima", ultima);
+  guarda.gravar("gab-erratas", erratas); guarda.gravar("gab-baixados", baixados);
+}
+function montaErratas() {
+  erratas = Object.entries(arquivos).filter(([c]) => c.startsWith("err|")).map(([c, a]) => {
+    const d = DISC.find(x => x.k === c.split("|")[1]);
+    return d && { c, k: d.k, nome: a.nome, carta: /carta/i.test(a.nome), refs: refsDaErrata(d, a.nome) };
+  }).filter(Boolean);
+}
+// Lê a lista da unidade e as páginas marcadas (📌) por toda a equipe
+async function sincroniza() {
+  const [f, a] = await Promise.all([
+    sb.from("gabarito_files").select("chave,nome,caminho,tamanho,updated_at").eq("unit_id", unidade),
+    sb.from("gabarito_anchors").select("chave,idx,pagina").eq("unit_id", unidade),
+  ]);
+  if (f.error) throw f.error;
+  const novo = {};
+  for (const r of f.data) novo[r.chave] = { nome: r.nome, caminho: r.caminho, tam: r.tamanho, v: r.updated_at, pags: arquivos[r.chave] && arquivos[r.chave].v === r.updated_at ? arquivos[r.chave].pags : undefined };
+  arquivos = novo;
+  if (!a.error) { ancoras = {}; for (const r of a.data) (ancoras[r.chave] ||= {})[r.idx] = r.pagina; }
+  montaErratas(); gravaListas();
+}
+// O PDF: o guardado neste aparelho, ou baixado da área fechada da unidade
+async function obterPdf(chave, avisa) {
+  const a = arquivos[chave];
+  if (!a) throw new Error("arquivo não encontrado");
+  if (baixados[chave] === a.v) { const g = await noBanco("readonly", s => s.get(chave)); if (g) return g; }
+  if (avisa) avisa();
+  const r = await sb.storage.from("gabaritos").download(a.caminho);
+  if (r.error) throw new Error(semRede(r.error) ? "sem internet e este PDF ainda não foi baixado neste aparelho" : falha(r.error));
+  await noBanco("readwrite", s => s.put(r.data, chave));
+  baixados[chave] = a.v; guarda.gravar("gab-baixados", baixados);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  return r.data;
+}
+// Só a administradora: envia para a área fechada da unidade
+async function guardarPdf(chave, arquivo) {
+  const caminho = caminhoDe(chave), v = new Date().toISOString();
+  const up = await sb.storage.from("gabaritos").upload(caminho, arquivo, { upsert: true, contentType: "application/pdf" });
+  if (up.error) throw up.error;
+  const linha = await sb.from("gabarito_files").upsert({ unit_id: unidade, chave, nome: arquivo.name, caminho, tamanho: arquivo.size, updated_at: v });
+  if (linha.error) throw linha.error;
+  await sb.from("gabarito_anchors").delete().eq("unit_id", unidade).eq("chave", chave);
+  await noBanco("readwrite", s => s.put(arquivo, chave));
+  arquivos[chave] = { nome: arquivo.name, caminho, tam: arquivo.size, v }; baixados[chave] = v;
+  delete ancoras[chave]; delete ultima[chave];
+  montaErratas(); gravaListas();
 }
 async function apagarPdf(chave) {
+  const a = arquivos[chave]; if (!a) return;
+  const r = await sb.storage.from("gabaritos").remove([a.caminho]);
+  if (r.error) throw r.error;
+  const l = await sb.from("gabarito_files").delete().eq("unit_id", unidade).eq("chave", chave);
+  if (l.error) throw l.error;
+  await sb.from("gabarito_anchors").delete().eq("unit_id", unidade).eq("chave", chave);
   await noBanco("readwrite", s => s.delete(chave));
-  delete arquivos[chave]; guarda.gravar("gab-arquivos", arquivos);
+  delete arquivos[chave]; delete baixados[chave]; delete ancoras[chave];
+  montaErratas(); gravaListas();
 }
+const igual = (chave, arquivo) => arquivos[chave] && arquivos[chave].nome === arquivo.name && arquivos[chave].tam === arquivo.size;
 
 // Descobre o estágio pelo nome do arquivo ("MAT J 1º PARTE.pdf", "LP A II.pdf", "A,B & C.pdf"…)
 function reconhece(d, nome) {
-  let s = nome.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\.PDF$/, "").replace(/-?COMPACTADO/, "");
+  let s = semAcento(nome.toUpperCase()).replace(/\.PDF$/, "").replace(/-?COMPACTADO/, "");
   const mp = s.match(/(\d)\D{0,3}PARTE/);
   const parte = mp ? +mp[1] : 0;
   s = s.replace(/\(?\d\D{0,3}PARTE.*/, "").replace(/\(\d+\)/g, "").replace(/^(MAT|LP|GABARITO)\s+/, "").trim();
@@ -220,7 +327,7 @@ const bloco = n => Math.floor((n - 1) / 10) * 10 + 1;
 // ---------- Erratas ----------
 // Estágio e folha pelo nome do arquivo ("Erratas CI 131 , CI 171, CII 41 e FII 21.pdf", "LP_GMD_J_171.pdf")
 function refsDaErrata(d, nome) {
-  const s = nome.toUpperCase().normalize("NFD").replace(/[̀-\u036f]/g, "").replace(/\.PDF$/, "").replace(/[_-]/g, " ");
+  const s = semAcento(nome.toUpperCase()).replace(/\.PDF$/, "").replace(/[_-]/g, " ");
   const refs = [];
   for (const m of s.matchAll(/(?<![A-Z0-9])(\dA|[A-O]I{0,2})\s*0*(\d{1,3})(?!\d)/g)) {
     const e = d.est.find(x => x.n.replace("-", "") === m[1] || (x.escolhe && x.grupo.includes(m[1])));
@@ -277,12 +384,13 @@ function desenhaGrade() {
     return b;
   }));
   const com = disc.est.filter(e => temAlgum(disc, e)).length;
-  $("carregar").textContent = "📂 Carregar PDFs de " + disc.nome;
-  $("carga-info").textContent = com + " de " + disc.est.length + " estágios com PDF neste tablet.";
+  $("carregar").textContent = "📂 Enviar PDFs de " + disc.nome;
+  $("carga-info").textContent = com + " de " + disc.est.length + " estágios com PDF na unidade.";
   const ne = erratas.filter(m => m.k === disc.k).length;
-  $("carregar-err").textContent = "\u{1f4ce} Carregar erratas de " + disc.nome;
-  $("err-info").textContent = ne ? ne + " errata(s) neste tablet." : "";
-  $("apagar-err").hidden = !ne;
+  $("carregar-err").textContent = "📎 Enviar erratas de " + disc.nome;
+  $("err-info").textContent = ne ? ne + " errata(s) na unidade." : "";
+  for (const b of document.querySelectorAll(".so-adm")) b.hidden = !adm;
+  if (!ne) $("apagar-err").hidden = true;
 }
 function desenhaRecentes() {
   const itens = recentes.map(r => { const d = DISC.find(x => x.k === r.k); const e = d && d.est.find(x => x.n === r.n); return e && [d, e]; }).filter(Boolean);
@@ -307,26 +415,27 @@ function desenhaPainel() {
   $("p-abrir").hidden = !tem;
   const faltam = [1, 2].slice(0, est.partes).filter(p => !temPdf(disc, est, p));
   const fd = folhaDigitada(), comErrata = fd && erratasDa(disc, est, fd).some(m => !m.carta);
-  $("p-nota").textContent = (!tem ? "Este estágio ainda não tem PDF neste tablet."
+  $("p-nota").textContent = (!tem ? "A unidade ainda não tem o PDF deste estágio."
     : faltam.length ? "Falta o PDF da parte " + faltam.join(" e ") + "." : "") +
     (comErrata ? " ⚠️ Há errata para as folhas " + bloco(fd) + " a " + (bloco(fd) + 9) + " — confira antes de corrigir." : "");
   const doEst = erratasDa(disc, est, 0), gerais = erratas.filter(m => m.k === disc.k && !m.refs.length);
   $("p-err-box").hidden = !(doEst.length + gerais.length);
   $("p-err").replaceChildren(...[...doEst, ...gerais].map(m => {
     const fs = doEstagio(m, disc, est).map(r => r[2]);
-    const b = botao(!fs.length ? "\u{1f4c4} " + semPdf(m.nome) : (m.carta ? "✉️ Carta — folha " : "⚠️ Folha ") + fs.join(", "), false, () => abrirErrata(m));
+    const b = botao(!fs.length ? "📄 " + semPdf(m.nome) : (m.carta ? "✉️ Carta — folha " : "⚠️ Folha ") + fs.join(", "), false, () => abrirErrata(m));
     b.className = "btn" + (fs.length && !m.carta && fd && fs.some(f => bloco(f) === bloco(fd)) ? " err" : "");
     return b;
   }));
   const acoes = [];
-  for (let p = 1; p <= est.partes; p++) {
+  for (let p = 1; adm && p <= est.partes; p++) {
     const parte = est.partes > 1 ? " da parte " + p : "", tem1 = temPdf(disc, est, p);
     const b = botao((tem1 ? "🔁 Trocar o PDF" : "📂 Escolher o PDF") + parte, false, () => { alvoUm = chaveDe(disc, est, p); $("arq-um").click(); });
     b.className = tem1 ? "btn" : "btn forte"; acoes.push(b);
     if (tem1) {
       const x = botao("🗑 Apagar o PDF" + parte, false, async () => {
-        if (!confirm("Apagar deste tablet o PDF de " + disc.nome + " " + est.n + parte + "?")) return;
-        await apagarPdf(chaveDe(disc, est, p)); tudo();
+        if (!confirm("Apagar da unidade o PDF de " + disc.nome + " " + est.n + parte + "? Ele some de todos os tablets.")) return;
+        try { await apagarPdf(chaveDe(disc, est, p)); } catch (e) { alert("Não consegui apagar: " + falha(e)); }
+        tudo();
       });
       x.className = "btn"; acoes.push(x);
     }
@@ -340,45 +449,49 @@ function desenhaPainel() {
 }
 function tudo() { desenhaAbas(); desenhaGrade(); desenhaRecentes(); desenhaPainel(); }
 
-// ---------- Carregar arquivos ----------
-let alvoUm = null;
+// ---------- Enviar arquivos (só a administradora) ----------
+let alvoUm = null, enviando = false;
+// lista = [[chave, arquivo]]; envia um por vez, pulando o que já está igual na unidade
+async function envia(lista, oQue) {
+  if (enviando) return null;
+  enviando = true;
+  const info = $("envio"), erros = []; let ok = 0, iguais = 0;
+  info.hidden = false;
+  for (const [i, [chave, arq]] of lista.entries()) {
+    info.textContent = "Enviando " + (i + 1) + " de " + lista.length + ": " + arq.name + " — não feche esta tela.";
+    if (igual(chave, arq)) { iguais++; continue; }
+    try { await guardarPdf(chave, arq); ok++; } catch (e) { erros.push(arq.name + " (" + falha(e) + ")"); }
+  }
+  info.hidden = true; enviando = false;
+  tudo();
+  return ok + " " + oQue + " enviado(s) para a unidade." + (iguais ? "\n" + iguais + " já estava(m) lá e não foi(ram) enviado(s) de novo." : "") +
+    (erros.length ? "\n\nNão consegui enviar:\n• " + erros.join("\n• ") : "");
+}
 $("carregar").onclick = () => $("arq-varios").click();
 $("arq-varios").onchange = async ev => {
-  const lista = [...ev.target.files]; ev.target.value = "";
-  const fora = []; let ok = 0;
-  for (const a of lista) { const c = reconhece(disc, a.name); if (c) { await guardarPdf(c, a); ok++; } else fora.push(a.name); }
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-  tudo();
-  alert(ok + " PDF(s) de " + disc.nome + " guardado(s) neste tablet." +
-    (fora.length ? "\n\nNão reconheci pelo nome:\n• " + fora.join("\n• ") + "\n\nToque no estágio e use “Escolher o PDF”." : ""));
+  const arqs = [...ev.target.files]; ev.target.value = "";
+  const fora = [], lista = [];
+  for (const a of arqs) { const c = reconhece(disc, a.name); if (c) lista.push([c, a]); else fora.push(a.name); }
+  const d = disc, r = await envia(lista, "PDF(s) de " + d.nome);
+  if (r) alert(r + (fora.length ? "\n\nNão reconheci pelo nome:\n• " + fora.join("\n• ") + "\n\nToque no estágio e use “Escolher o PDF”." : ""));
 };
 $("arq-um").onchange = async ev => {
   const a = ev.target.files[0]; ev.target.value = "";
   if (!a || !alvoUm) return;
-  await guardarPdf(alvoUm, a);
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-  tudo();
+  const r = await envia([[alvoUm, a]], "PDF");
+  if (r && /Não consegui/.test(r)) alert(r);
 };
 $("carregar-err").onclick = () => $("arq-err").click();
 $("arq-err").onchange = async ev => {
-  const lista = [...ev.target.files]; ev.target.value = "";
-  const gerais = []; let ligadas = 0;
-  for (const a of lista) {
-    const c = "err|" + disc.k + "|" + a.name, refs = refsDaErrata(disc, a.name);
-    await noBanco("readwrite", s => s.put(a, c));
-    erratas = [...erratas.filter(m => m.c !== c), { c, k: disc.k, nome: a.name, carta: /carta/i.test(a.name), refs }];
-    if (refs.length) ligadas++; else gerais.push(a.name);
-  }
-  guarda.gravar("gab-erratas", erratas);
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-  tudo();
-  if (lista.length) alert(lista.length + " errata(s) de " + disc.nome + " guardada(s) neste tablet.\n" + ligadas + " ligada(s) ao estágio e à folha pelo nome do arquivo." +
-    (gerais.length ? "\n\nSem estágio e folha no nome (aparecem em todos os estágios):\n• " + gerais.join("\n• ") : ""));
+  const arqs = [...ev.target.files]; ev.target.value = "";
+  if (!arqs.length) return;
+  const d = disc, gerais = arqs.filter(a => !refsDaErrata(d, a.name).length).map(a => a.name);
+  const r = await envia(arqs.map(a => ["err|" + d.k + "|" + a.name, a]), "errata(s) de " + d.nome);
+  if (r) alert(r + (gerais.length ? "\n\nSem estágio e folha no nome (aparecem em todos os estágios):\n• " + gerais.join("\n• ") : ""));
 };
 $("apagar-err").onclick = async () => {
-  if (!confirm("Apagar deste tablet todas as erratas de " + disc.nome + "?")) return;
-  for (const m of erratas.filter(m => m.k === disc.k)) await noBanco("readwrite", s => s.delete(m.c));
-  erratas = erratas.filter(m => m.k !== disc.k); guarda.gravar("gab-erratas", erratas);
+  if (!confirm("Apagar da unidade todas as erratas de " + disc.nome + "? Elas somem de todos os tablets.")) return;
+  try { for (const m of erratas.filter(m => m.k === disc.k)) await apagarPdf(m.c); } catch (e) { alert("Não consegui apagar: " + falha(e)); }
   tudo();
 };
 $("folha").oninput = desenhaPainel;
@@ -392,8 +505,7 @@ async function carregaDoc(chave) {
   if (lei.chave === chave && lei.doc) return;
   if (lei.doc) lei.doc.destroy();
   lei.doc = null; lei.chave = chave;
-  const arq = await noBanco("readonly", s => s.get(chave));
-  if (!arq) throw new Error("arquivo não encontrado");
+  const arq = await obterPdf(chave, () => { $("l-msg").textContent = "Baixando da unidade… (só na primeira vez neste aparelho)"; });
   lei.doc = await pdfjsLib.getDocument({ data: await arq.arrayBuffer() }).promise;
 }
 // volta = { folha, parte } quando a errata foi aberta de dentro do gabarito
@@ -405,7 +517,7 @@ async function abrirErrata(m, volta) {
   $("l-partes").replaceChildren(); $("l-pin").hidden = true; $("l-err").hidden = true;
   $("l-msg").hidden = false; $("l-msg").textContent = "Abrindo…";
   try { await carregaDoc(m.c); }
-  catch (e) { $("l-msg").textContent = "Não consegui abrir esta errata (" + (e.message || e) + "). Carregue as erratas de novo."; return; }
+  catch (e) { lei.chave = ""; $("l-msg").textContent = "Não consegui abrir esta errata (" + falha(e) + ")."; return; }
   lei.zoom = 1;
   irPara(1);
 }
@@ -415,7 +527,7 @@ async function abrirLeitor(folha, parteForcada) {
   let parte = parteForcada || (folha ? parteDa(est, folha) : 1);
   if (!temPdf(disc, est, parte)) {
     const outra = [1, 2].slice(0, est.partes).find(p => temPdf(disc, est, p));
-    if (folha && !parteForcada) { alert("Essa folha fica na parte " + parte + ", que ainda não tem PDF neste tablet."); return; }
+    if (folha && !parteForcada) { alert("Essa folha fica na parte " + parte + ", que a unidade ainda não tem em PDF."); return; }
     parte = outra;
   }
   const chave = chaveDe(disc, est, parte);
@@ -426,7 +538,8 @@ async function abrirLeitor(folha, parteForcada) {
     await carregaDoc(chave);
     arquivos[chave].pags = lei.doc.numPages; guarda.gravar("gab-arquivos", arquivos);
   } catch (e) {
-    $("l-msg").textContent = "Não consegui abrir este PDF (" + (e.message || e) + "). Volte e escolha o arquivo de novo.";
+    lei.chave = "";
+    $("l-msg").textContent = "Não consegui abrir este PDF (" + falha(e) + ").";
     return;
   }
   lei.parte = parte; lei.zoom = 1;
@@ -451,7 +564,7 @@ function avisoDoLeitor() {
   pin.textContent = "📌 " + b + "–" + (b + 9) + " começa aqui";
   if (!r.certa) {
     msg.hidden = false;
-    msg.textContent = "Página aproximada das " + nome + ". Ache onde o bloco começa e toque em 📌 — da próxima vez abre direto.";
+    msg.textContent = "Página aproximada das " + nome + ". Ache onde o bloco começa e toque em 📌 — da próxima vez abre direto, em todos os tablets da unidade.";
   }
 }
 async function irPara(n) {
@@ -466,6 +579,7 @@ async function irPara(n) {
 }
 async function desenha() {
   const doc = lei.doc, num = lei.pag;
+  if (!doc) return;
   const pagina = await doc.getPage(num);
   if (doc !== lei.doc || num !== lei.pag) return;
   if (lei.tarefa) { lei.tarefa.cancel(); lei.tarefa = null; }
@@ -489,10 +603,12 @@ $("l-ant").onclick = () => irPara(lei.pag - 1);
 $("l-prox").onclick = () => irPara(lei.pag + 1);
 $("l-mais").onclick = () => { lei.zoom = Math.min(4, lei.zoom * 1.25); desenha(); };
 $("l-menos").onclick = () => { lei.zoom = Math.max(0.5, lei.zoom / 1.25); desenha(); };
-$("l-pin").onclick = () => {
-  const { idx } = posicao(est, lei.folha);
-  (ancoras[lei.chave] ||= {})[idx] = lei.pag; guarda.gravar("gab-ancoras", ancoras);
+$("l-pin").onclick = async () => {
+  const { idx } = posicao(est, lei.folha), chave = lei.chave, pagina = lei.pag;
+  (ancoras[chave] ||= {})[idx] = pagina; guarda.gravar("gab-ancoras", ancoras);
   avisoDoLeitor();
+  const r = await sb.from("gabarito_anchors").upsert({ unit_id: unidade, chave, idx, pagina, updated_at: new Date().toISOString() });
+  if (r.error && !$("leitor").hidden) { $("l-msg").hidden = false; $("l-msg").textContent = "Marquei neste aparelho, mas não consegui guardar para os outros tablets (" + falha(r.error) + ")."; }
 };
 // passar a página arrastando o dedo para o lado (quando a página cabe na largura)
 let toque = null;
@@ -512,7 +628,104 @@ addEventListener("keydown", ev => {
 });
 addEventListener("resize", () => { if (!$("leitor").hidden) desenha(); });
 
-tudo();
+// ---------- Entrada (PIN da auxiliar ou login da administradora) ----------
+let unidEscolhida = guarda.ler("gab-unid-escolha", ""), funcionaria = null, gente = [];
+const eMsg = t => { $("e-msg").textContent = t || ""; };
+async function hashPin(id, pin) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("kumon-ponto:" + id + ":" + pin));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function desenhaEntrada() {
+  $("e-unid").replaceChildren(...UNIDADES.map(u => botao(u.nome, u.id === unidEscolhida, () => { unidEscolhida = u.id; guarda.gravar("gab-unid-escolha", u.id); funcionaria = null; gente = []; desenhaEntrada(); listaNomes(); })));
+  $("e-dica").textContent = unidEscolhida ? "" : "Escolha a unidade.";
+  $("e-nomes").replaceChildren(...gente.map(g => botao(g.nome, funcionaria && funcionaria.id === g.id, () => { funcionaria = g; eMsg(""); desenhaEntrada(); })));
+  $("e-pin-linha").hidden = !funcionaria;
+  if (funcionaria) { $("e-quem").textContent = funcionaria.nome; $("e-pin").value = ""; $("e-pin").focus(); }
+}
+async function listaNomes() {
+  eMsg("");
+  if (!unidEscolhida) return;
+  const u = unidEscolhida;
+  let r = await sb.rpc("kf_ponto_funcionarios", { p_unit: u });
+  if (r.error) r = await sb.rpc("ponto_funcionarias", { p_unit: u });
+  if (u !== unidEscolhida) return;
+  if (r.error) { eMsg(semRede(r.error) ? "Sem internet. Para entrar é preciso internet." : "Não consegui ler a equipe: " + falha(r.error)); return; }
+  gente = (r.data || []).filter(x => x.active !== false && x.has_pin !== false).map(x => ({ id: String(x.id), nome: String(x.full_name) }));
+  desenhaEntrada();
+  if (!gente.length) eMsg("Nenhuma auxiliar com PIN nesta unidade.");
+}
+async function entrarAux() {
+  const pin = $("e-pin").value.trim();
+  if (!funcionaria || !/^\d{4,8}$/.test(pin)) { eMsg("Digite o PIN (só números)."); return; }
+  $("e-ok").disabled = true; eMsg("");
+  try {
+    const res = await fetch(SB_URL + "/functions/v1/aux-entrar", {
+      method: "POST", headers: { "Content-Type": "application/json", apikey: SB_KEY, Authorization: "Bearer " + SB_KEY },
+      body: JSON.stringify({ employeeId: funcionaria.id, pinHash: await hashPin(funcionaria.id, pin) }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.tokenHash) throw new Error(j.error || "Não foi possível entrar. Confira a internet.");
+    const { error } = await sb.auth.verifyOtp({ token_hash: j.tokenHash, type: "magiclink" });
+    if (error) throw error;
+    await depoisDeEntrar(funcionaria.nome);
+  } catch (e) { eMsg(semRede(e) ? "Sem internet. Para entrar é preciso internet." : falha(e)); }
+  $("e-ok").disabled = false; $("e-pin").value = "";
+}
+async function entrarAdm() {
+  const email = $("a-email").value.trim(), senha = $("a-senha").value;
+  if (!email || !senha) { eMsg("Digite o e-mail e a senha."); return; }
+  $("a-ok").disabled = true; eMsg("");
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+    if (error) throw new Error(/invalid/i.test(error.message) ? "E-mail ou senha incorretos." : error.message);
+    await depoisDeEntrar("Administradora");
+  } catch (e) { eMsg(semRede(e) ? "Sem internet. Para entrar é preciso internet." : falha(e)); }
+  $("a-ok").disabled = false; $("a-senha").value = "";
+}
+// Descobre a unidade de quem entrou e lê a lista dos gabaritos
+async function depoisDeEntrar(nome) {
+  const r = await sb.rpc("gabaritos_unidades");
+  if (r.error) { await sb.auth.signOut({ scope: "local" }); throw new Error(/function|schema|find/i.test(falha(r.error)) ? "A área dos gabaritos ainda não foi criada no banco (falta rodar o kamei-flow-gabaritos.sql)." : falha(r.error)); }
+  const minhas = r.data || [];
+  if (!minhas.length) { await sb.auth.signOut({ scope: "local" }); throw new Error("Este login não tem unidade."); }
+  const u = minhas.find(x => x.id === unidEscolhida) || minhas[0];
+  if (unidade && unidade !== u.id) await limpaAparelho();
+  unidade = u.id; guarda.gravar("gab-unidade", unidade); guarda.gravar("gab-nome", nome);
+  await sincroniza();
+  await mostraApp();
+}
+async function limpaAparelho() {
+  await noBanco("readwrite", s => s.clear());
+  arquivos = {}; ancoras = {}; ultima = {}; erratas = []; baixados = {}; recentes = [];
+  gravaListas(); guarda.gravar("gab-recentes", recentes);
+}
+async function mostraApp() {
+  const { data } = await sb.auth.getSession();
+  const user = data.session && data.session.user;
+  adm = !!user && !(user.app_metadata && user.app_metadata.kf_aux);
+  const u = UNIDADES.find(x => x.id === unidade);
+  $("quem").textContent = guarda.ler("gab-nome", "") + (u ? " · " + u.nome : "");
+  $("sair").hidden = false; $("entrada").hidden = true; $("app").hidden = false;
+  est = null;
+  tudo();
+}
+function mostraEntrada() {
+  $("quem").textContent = ""; $("sair").hidden = true; $("app").hidden = true; $("entrada").hidden = false; $("leitor").hidden = true;
+  funcionaria = null; desenhaEntrada(); listaNomes();
+}
+$("e-ok").onclick = entrarAux;
+$("e-pin").onkeydown = ev => { if (ev.key === "Enter") entrarAux(); };
+$("a-ok").onclick = entrarAdm;
+$("a-senha").onkeydown = ev => { if (ev.key === "Enter") entrarAdm(); };
+$("sair").onclick = async () => { await sb.auth.signOut({ scope: "local" }); mostraEntrada(); };
+
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session && unidade) {
+    await mostraApp();                                   // abre já com a lista guardada (funciona sem internet)
+    try { await sincroniza(); tudo(); } catch (e) { if (!semRede(e)) console.warn(e); }
+  } else mostraEntrada();
+})();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>

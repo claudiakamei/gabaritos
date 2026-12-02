@@ -45,7 +45,7 @@
   input[type=email], input.larga { width:min(100%,320px); }
   .chips { display:flex; gap:8px; flex-wrap:wrap; }
   .chips button { font-weight:700; padding:10px 16px; border-radius:999px; border:2px solid var(--linha); background:#fff; }
-  .chips button[aria-pressed=true] { background:var(--azul); border-color:var(--azul); color:#fff; }
+  .chips button[aria-pressed=true], #ver-testes[aria-pressed=true] { background:var(--azul); border-color:var(--azul); color:#fff; }
   .nota { margin-top:10px; font-size:15px; color:var(--cinza); }
   .erro { color:#b3261e; font-weight:600; }
   .btn { font-weight:700; padding:10px 16px; border-radius:10px; border:2px solid var(--linha); background:#fff; text-decoration:none; color:var(--tinta); font-size:16px; display:inline-block; }
@@ -125,7 +125,18 @@
       <button class="btn so-adm" id="apagar-err" hidden>🗑 Apagar as erratas</button>
       <input type="file" id="arq-err" accept="application/pdf,.pdf" multiple hidden>
     </div>
+    <div class="carga">
+      <button class="btn" id="ver-testes">📝 Testes</button>
+      <span id="tst-info"></span>
+      <button class="btn so-adm" id="carregar-tst">📥 Enviar testes</button>
+      <input type="file" id="arq-tst" accept="application/pdf,.pdf" multiple hidden>
+    </div>
     <div class="nota" id="envio" hidden></div>
+
+    <div class="painel" id="p-testes" hidden>
+      <h3 id="t-titulo"></h3>
+      <div id="t-corpo"></div>
+    </div>
 
     <div class="painel" id="painel" hidden>
       <h3 id="p-titulo"></h3>
@@ -209,6 +220,8 @@ let ultima = guarda.ler("gab-ultima", {});     // chave -> última página vista
 let recentes = guarda.ler("gab-recentes", []); // [{ k, n }]
 let erratas = guarda.ler("gab-erratas", []);   // [{ c, k, nome, carta, refs: [[estágio, sub, folha]] }]
 let baixados = guarda.ler("gab-baixados", {}); // chave -> versão guardada neste aparelho
+let testes = [];                               // [{ c, k, nome, tipo, rot, ano }] testes de assimilação e de diagnóstico
+let verTestes = false, apagandoTeste = false;
 
 // ---------- Banco da unidade (o mesmo do Kamei Flow) ----------
 const SB_URL = "https://nisphvteypbggluwgjfw.supabase.co";
@@ -248,7 +261,22 @@ function montaErratas() {
     const d = DISC.find(x => x.k === c.split("|")[1]);
     return d && { c, k: d.k, nome: a.nome, carta: /carta/i.test(a.nome), refs: refsDaErrata(d, a.nome) };
   }).filter(Boolean);
+  testes = Object.entries(arquivos).filter(([c]) => c.startsWith("tst|")).map(([c, a]) => ({ ...dadosDoTeste(a.nome), c, k: c.split("|")[1], nome: a.nome }));
 }
+// Testes: tipo, disciplina, estágio/código e ano pelo nome ("teste assimilacao matematica B 2014.pdf", "teste diagnostico portugues P3.pdf")
+const TIPOS = [["assim", "Testes de assimilação"], ["diag", "Testes de diagnóstico"], ["gab", "Gabaritos dos testes"], ["outro", "Outros"]];
+function dadosDoTeste(nome) {
+  const s = semAcento(nome.toUpperCase()).replace(/\.PDF$/, "");
+  const tipo = /GABARITO/.test(s) ? "gab" : /DI\w*GNOST/.test(s) ? "diag" : /ASS\w*MILA/.test(s) ? "assim" : "outro";
+  const k = /MATEMAT/.test(s) ? "mat" : /PORTUGU/.test(s) ? "por" : /INGL/.test(s) ? "ing" : "";
+  const ano = (s.match(/\b(19|20)\d\d\b/) || [""])[0];
+  const rot = tipo === "gab" || tipo === "outro" ? "" : s.replace(/\b(TESTES?|DE|ASS\w*MILA\w*|DI\w*GNOST\w*|MATEMATICA|PORTUGUES|INGLES|(19|20)\d\d)\b/g, " ").replace(/\s+/g, " ").trim();
+  return { tipo, k, ano, rot };
+}
+const ordemTeste = t => { const m = t.rot.match(/^(\d)A$/); return m ? -m[1] : t.rot ? 100 + t.rot.charCodeAt(0) * 10 + t.rot.length : 9999; };
+const nomeTeste = t => t.rot ? t.rot + (t.ano ? " · " + t.ano : "") : semPdf(t.nome).replace(/^gabaritos?\s+(testes?\s+)?/i, "");
+const tituloTeste = t => ({ assim: "Teste de assimilação", diag: "Teste de diagnóstico", gab: "Gabarito de teste", outro: "Teste" })[t.tipo] + " — " + nomeTeste(t);
+const abrirTeste = t => abrirErrata({ c: t.c, nome: t.nome, tit: tituloTeste(t) });
 // Lê a lista da unidade e as páginas marcadas (📌) por toda a equipe
 async function sincroniza() {
   const [f, a] = await Promise.all([
@@ -374,7 +402,7 @@ function botao(texto, apertado, aoTocar) {
   return b;
 }
 function desenhaAbas() {
-  $("abas").replaceChildren(...DISC.map(d => botao(d.nome, d === disc, () => { disc = d; est = null; guarda.gravar("gab-disc", d.k); tudo(); })));
+  $("abas").replaceChildren(...DISC.map(d => botao(d.nome, d === disc, () => { disc = d; est = null; apagandoTeste = false; guarda.gravar("gab-disc", d.k); tudo(); })));
 }
 function desenhaGrade() {
   $("grade").replaceChildren(...disc.est.map(e => {
@@ -389,6 +417,10 @@ function desenhaGrade() {
   const ne = erratas.filter(m => m.k === disc.k).length;
   $("carregar-err").textContent = "📎 Enviar erratas de " + disc.nome;
   $("err-info").textContent = ne ? ne + " errata(s) na unidade." : "";
+  const nt = testes.filter(t => t.k === disc.k).length;
+  $("ver-testes").textContent = "📝 Testes de " + disc.nome;
+  $("ver-testes").setAttribute("aria-pressed", verTestes);
+  $("tst-info").textContent = nt ? nt + " arquivo(s) de teste na unidade." : "Nenhum teste enviado ainda.";
   for (const b of document.querySelectorAll(".so-adm")) b.hidden = !adm;
   if (!ne) $("apagar-err").hidden = true;
 }
@@ -397,7 +429,37 @@ function desenhaRecentes() {
   $("rec-box").hidden = !itens.length;
   $("recentes").replaceChildren(...itens.map(([d, e]) => botao(d.nome + " " + e.n, false, () => escolhe(d, e))));
 }
+function desenhaTestes() {
+  $("p-testes").hidden = !verTestes;
+  if (!verTestes) return;
+  $("t-titulo").textContent = "Testes — " + disc.nome;
+  const meus = testes.filter(t => t.k === disc.k).sort((a, b) => ordemTeste(a) - ordemTeste(b) || a.nome.localeCompare(b.nome)), partes = [];
+  for (const [tipo, titulo] of TIPOS) {
+    const itens = meus.filter(t => t.tipo === tipo);
+    if (!itens.length) continue;
+    const h = document.createElement("h2"); h.textContent = titulo;
+    const l = document.createElement("div"); l.className = "linha"; l.style.marginTop = "0";
+    l.replaceChildren(...itens.map(t => {
+      const b = botao((apagandoTeste ? "🗑 " : "") + nomeTeste(t), false, async () => {
+        if (!apagandoTeste) return abrirTeste(t);
+        if (!confirm("Apagar da unidade “" + semPdf(t.nome) + "”? Ele some de todos os tablets.")) return;
+        try { await apagarPdf(t.c); } catch (e) { alert("Não consegui apagar: " + falha(e)); }
+        tudo();
+      });
+      b.className = "btn"; return b;
+    }));
+    partes.push(h, l);
+  }
+  if (!meus.length) { const n = document.createElement("div"); n.className = "nota"; n.textContent = "A unidade ainda não tem testes de " + disc.nome + "."; partes.push(n); }
+  if (adm && meus.length) {
+    const l = document.createElement("div"); l.className = "linha";
+    const x = botao(apagandoTeste ? "✓ Parar de apagar" : "🗑 Apagar um teste…", false, () => { apagandoTeste = !apagandoTeste; desenhaTestes(); });
+    x.className = "btn"; l.append(x); partes.push(l);
+  }
+  $("t-corpo").replaceChildren(...partes);
+}
 function escolhe(d, e) {
+  verTestes = false; apagandoTeste = false;
   disc = d; est = e; sub = e.escolhe ? e.grupo[0] : "";
   guarda.gravar("gab-disc", d.k);
   $("folha").value = "";
@@ -427,6 +489,10 @@ function desenhaPainel() {
     return b;
   }));
   const acoes = [];
+  for (const t of testes.filter(t => t.k === disc.k && t.tipo === "assim" && (t.rot === est.n || (est.grupo || []).includes(t.rot)))) {
+    const b = botao("📝 Teste de assimilação " + nomeTeste(t), false, () => abrirTeste(t));
+    b.className = "btn"; acoes.push(b);
+  }
   for (let p = 1; adm && p <= est.partes; p++) {
     const parte = est.partes > 1 ? " da parte " + p : "", tem1 = temPdf(disc, est, p);
     const b = botao((tem1 ? "🔁 Trocar o PDF" : "📂 Escolher o PDF") + parte, false, () => { alvoUm = chaveDe(disc, est, p); $("arq-um").click(); });
@@ -447,7 +513,7 @@ function desenhaPainel() {
   }
   $("p-acoes").replaceChildren(...acoes);
 }
-function tudo() { desenhaAbas(); desenhaGrade(); desenhaRecentes(); desenhaPainel(); }
+function tudo() { desenhaAbas(); desenhaGrade(); desenhaRecentes(); desenhaPainel(); desenhaTestes(); }
 
 // ---------- Enviar arquivos (só a administradora) ----------
 let alvoUm = null, enviando = false;
@@ -489,6 +555,20 @@ $("arq-err").onchange = async ev => {
   const r = await envia(arqs.map(a => ["err|" + d.k + "|" + a.name, a]), "errata(s) de " + d.nome);
   if (r) alert(r + (gerais.length ? "\n\nSem estágio e folha no nome (aparecem em todos os estágios):\n• " + gerais.join("\n• ") : ""));
 };
+$("ver-testes").onclick = () => {
+  verTestes = !verTestes; apagandoTeste = false; if (verTestes) est = null;
+  tudo();
+  if (verTestes) $("p-testes").scrollIntoView({ behavior:"smooth", block:"nearest" });
+};
+$("carregar-tst").onclick = () => $("arq-tst").click();
+$("arq-tst").onchange = async ev => {
+  const arqs = [...ev.target.files]; ev.target.value = "";
+  if (!arqs.length) return;
+  const d = disc, outros = arqs.filter(a => dadosDoTeste(a.name).tipo === "outro").map(a => a.name);
+  const r = await envia(arqs.map(a => ["tst|" + (dadosDoTeste(a.name).k || d.k) + "|" + a.name, a]), "arquivo(s) de teste");
+  if (r) alert(r + "\n\nCada arquivo foi para a disciplina escrita no nome dele (sem disciplina no nome: " + d.nome + ")." +
+    (outros.length ? "\n\nSem “assimilação”, “diagnóstico” ou “gabarito” no nome (ficam em Outros):\n• " + outros.join("\n• ") : ""));
+};
 $("apagar-err").onclick = async () => {
   if (!confirm("Apagar da unidade todas as erratas de " + disc.nome + "? Elas somem de todos os tablets.")) return;
   try { for (const m of erratas.filter(m => m.k === disc.k)) await apagarPdf(m.c); } catch (e) { alert("Não consegui apagar: " + falha(e)); }
@@ -512,7 +592,7 @@ async function carregaDoc(chave) {
 async function abrirErrata(m, volta) {
   lei.errata = m; lei.volta = volta || null;
   $("leitor").hidden = false;
-  $("l-titulo").textContent = (m.carta ? "Carta — " : "Errata — ") + semPdf(m.nome).replace(/^erratas?[ _]*(carta aos orientadores)?[ _]*/i, "");
+  $("l-titulo").textContent = m.tit ? m.tit : (m.carta ? "Carta — " : "Errata — ") + semPdf(m.nome).replace(/^erratas?[ _]*(carta aos orientadores)?[ _]*/i, "");
   $("l-voltar").textContent = volta ? "← Gabarito" : "← Voltar";
   $("l-partes").replaceChildren(); $("l-pin").hidden = true; $("l-err").hidden = true;
   $("l-msg").hidden = false; $("l-msg").textContent = "Abrindo…";

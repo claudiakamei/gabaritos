@@ -62,7 +62,7 @@
   .barra button:disabled { opacity:.35; }
   .barra .pin { background:var(--ok); }
   .barra .err, .btn.err { background:#c96a00; border-color:#c96a00; color:#fff; }
-  .barra .sel { background:var(--azul); }
+  .barra .sel, .barra .liga[aria-pressed="true"] { background:var(--azul); }
   .barra .tit { font-weight:700; margin:0 6px; }
   .barra .pag { min-width:92px; text-align:center; }
   .barra .vão { flex:1; }
@@ -163,7 +163,7 @@
     </div>
   </div>
 </main>
-<footer>Desenvolvido por Kamei Flow · versão 8</footer>
+<footer>Desenvolvido por Kamei Flow · versão 9</footer>
 
 <div id="leitor" hidden>
   <div class="barra">
@@ -173,6 +173,9 @@
     <span class="vão"></span>
     <button id="l-menos" aria-label="Diminuir">−</button>
     <button id="l-mais" aria-label="Aumentar">＋</button>
+    <button id="l-girar" aria-label="Girar a página">⟳ Girar</button>
+    <button id="l-meio" hidden>◫ Metade</button>
+    <button id="l-nitido" class="liga" aria-label="Limpar a imagem">✨ Limpar</button>
     <button id="l-ant" aria-label="Página anterior">◀</button>
     <span class="pag" id="l-pag"></span>
     <button id="l-prox" aria-label="Próxima página">▶</button>
@@ -422,7 +425,7 @@ function paginaDe(chave, e, parte, folha, pags) {
   const tam = total / e.partes, ini = (parte - 1) * tam + 1;
   const a = ancoras[chave] || {};
   if (a[idx]) return { pag: Math.min(pags, a[idx]), certa: true };
-  const pts = [[ini, Math.min(3, pags)], [ini + tam, pags + 1], ...Object.entries(a).map(([b, p]) => [+b, p])].sort((x, y) => x[0] - y[0]);
+  const pts = [[ini, Math.min(3, pags)], [ini + tam, pags + 1], ...Object.entries(a).filter(([b]) => +b > 0).map(([b, p]) => [+b, p])].sort((x, y) => x[0] - y[0]);
   let antes = pts[0], depois = pts[pts.length - 1];
   for (const p of pts) { if (p[0] <= idx) antes = p; if (p[0] >= idx) { depois = p; break; } }
   const f = depois[0] === antes[0] ? 0 : (idx - antes[0]) / (depois[0] - antes[0]);
@@ -643,7 +646,7 @@ $("p-abrir").onclick = () => abrirLeitor(folhaDigitada());
 
 // ---------- Leitor ----------
 pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
-const lei = { doc:null, chave:"", parte:1, pag:1, zoom:1, folha:0, tarefa:null, errata:null, volta:null };
+const lei = { doc:null, chave:"", parte:1, pag:1, meia:0, dupla:false, zoom:1, folha:0, tarefa:null, errata:null, volta:null };
 async function carregaDoc(chave) {
   if (lei.chave === chave && lei.doc) return;
   if (lei.doc) lei.doc.destroy();
@@ -710,16 +713,55 @@ function avisoDoLeitor() {
     msg.textContent = "Página aproximada das " + nome + ". Ache onde o bloco começa e toque em 📌 — da próxima vez abre direto, em todos os tablets da unidade.";
   }
 }
-async function irPara(n) {
+async function irPara(n, meia) {
   if (!lei.doc) return;
   lei.pag = Math.max(1, Math.min(lei.doc.numPages, n));
+  lei.meia = meia || 0;
   if (!lei.errata) { ultima[lei.chave] = lei.pag; guarda.gravar("gab-ultima", ultima); }
-  $("l-pag").textContent = lei.pag + " / " + lei.doc.numPages;
-  $("l-ant").disabled = lei.pag <= 1; $("l-prox").disabled = lei.pag >= lei.doc.numPages;
   avisoDoLeitor();
   await desenha();
-  $("l-rolo").scrollTop = 0;
+  $("l-rolo").scrollTop = 0; $("l-rolo").scrollLeft = 0;
 }
+// ◀ ▶: com a folha dividida anda de metade em metade
+function passo(d) {
+  if (!lei.doc) return;
+  if (lei.dupla) {
+    const m = lei.meia + d;
+    if (m === 0 || m === 1) { lei.meia = m; desenha().then(() => { $("l-rolo").scrollTop = 0; }); return; }
+    if (lei.pag + d < 1 || lei.pag + d > lei.doc.numPages) return;
+    irPara(lei.pag + d, d > 0 ? 0 : 1); return;
+  }
+  irPara(lei.pag + d);
+}
+// Ajustes do arquivo guardados para a unidade toda, junto das páginas marcadas: -1 = giro, -2 = folha dividida
+const ajuste = n => (ancoras[lei.chave] || {})[n] || 0;
+async function guardaAjuste(n, v) {
+  const chave = lei.chave;
+  (ancoras[chave] ||= {})[n] = v; guarda.gravar("gab-ancoras", ancoras);
+  await sb.from("gabarito_anchors").upsert({ unit_id: unidade, chave, idx: n, pagina: v, updated_at: new Date().toISOString() });
+}
+let nitido = guarda.ler("gab-nitido", true);
+// Deixa o papel branco e a tinta escura: tira o amarelado e as manchas claras das cópias antigas
+function limpa(tela) {
+  const c = tela.getContext("2d", { willReadFrequently: true });
+  let img;
+  try { img = c.getImageData(0, 0, tela.width, tela.height); } catch { return; }
+  const d = img.data, h = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4 * 7) { h[0][d[i]]++; h[1][d[i + 1]]++; h[2][d[i + 2]]++; n++; }
+  const corte = (hist, f) => { let s = 0; for (let v = 0; v < 256; v++) { s += hist[v]; if (s >= n * f) return v; } return 255; };
+  const papel = h.map(x => corte(x, 0.5));
+  if ((papel[0] + papel[1] + papel[2]) / 3 < 150) return;   // página escura (capa, foto): não mexe
+  const preto = Math.min(70, Math.min(...h.map(x => corte(x, 0.01))));
+  const lut = papel.map(p => {
+    const t = new Uint8ClampedArray(256), topo = Math.max(preto + 40, p * 0.9);
+    for (let v = 0; v < 256; v++) t[v] = 255 * Math.pow(Math.max(0, Math.min(1, (v - preto) / (topo - preto))), 1.15);
+    return t;
+  });
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
+  c.putImageData(img, 0, 0);
+}
+const fundo = document.createElement("canvas");
 async function desenha() {
   const doc = lei.doc, num = lei.pag;
   if (!doc) return;
@@ -727,14 +769,31 @@ async function desenha() {
   if (doc !== lei.doc || num !== lei.pag) return;
   if (lei.tarefa) { lei.tarefa.cancel(); lei.tarefa = null; }
   const rolo = $("l-rolo"), tela = $("l-tela");
-  const base = pagina.getViewport({ scale: 1 });
-  const larg = Math.min(rolo.clientWidth, (rolo.clientHeight / base.height) * base.width * 1.6) * lei.zoom;
+  const rotation = (pagina.rotate + ajuste(-1) * 90) % 360;
+  const base = pagina.getViewport({ scale: 1, rotation });
+  const deitada = base.width > base.height * 1.15, modo = ajuste(-2);
+  lei.dupla = modo === 1 || (modo !== 2 && deitada);
+  if (!lei.dupla) lei.meia = 0;
+  const bl = lei.dupla ? base.width / 2 : base.width;      // largura do que aparece
+  const larg = Math.min(rolo.clientWidth, (rolo.clientHeight / base.height) * bl * 1.6) * lei.zoom;
   const dpr = Math.min(window.devicePixelRatio || 1, 2, 4096 / larg);
-  const vp = pagina.getViewport({ scale: (larg / base.width) * dpr });
-  tela.width = vp.width; tela.height = vp.height;
-  tela.style.width = larg + "px"; tela.style.height = (larg * base.height / base.width) + "px";
-  lei.tarefa = pagina.render({ canvasContext: tela.getContext("2d"), viewport: vp });
-  try { await lei.tarefa.promise; } catch {}
+  const vp = pagina.getViewport({ scale: (larg / bl) * dpr, rotation });
+  fundo.width = Math.round(vp.width); fundo.height = Math.round(vp.height);
+  const tarefa = lei.tarefa = pagina.render({ canvasContext: fundo.getContext("2d", { willReadFrequently: true }), viewport: vp });
+  try { await tarefa.promise; } catch { return; }
+  if (tarefa !== lei.tarefa) return;
+  if (nitido) limpa(fundo);
+  const lw = lei.dupla ? Math.round(fundo.width / 2) : fundo.width;
+  tela.width = lw; tela.height = fundo.height;
+  tela.style.width = larg + "px"; tela.style.height = (larg * base.height / bl) + "px";
+  tela.getContext("2d").drawImage(fundo, lei.meia ? fundo.width - lw : 0, 0, lw, fundo.height, 0, 0, lw, fundo.height);
+  $("l-pag").textContent = lei.pag + (lei.dupla ? (lei.meia ? "b" : "a") : "") + " / " + doc.numPages;
+  $("l-ant").disabled = lei.pag <= 1 && !lei.meia;
+  $("l-prox").disabled = lei.pag >= doc.numPages && (!lei.dupla || lei.meia === 1);
+  const meio = $("l-meio");
+  meio.hidden = !(deitada || modo === 1);
+  meio.textContent = lei.dupla ? "▭ Folha inteira" : "◫ Metade";
+  $("l-nitido").setAttribute("aria-pressed", !!nitido);
 }
 function fecharLeitor() {
   if (lei.errata && lei.volta) { abrirLeitor(lei.volta.folha, lei.volta.parte); return; }
@@ -742,8 +801,11 @@ function fecharLeitor() {
 }
 $("l-err").onclick = () => abrirErrata(erratasDa(disc, est, lei.folha).find(m => !m.carta), { folha: lei.folha, parte: lei.parte });
 $("l-voltar").onclick = fecharLeitor;
-$("l-ant").onclick = () => irPara(lei.pag - 1);
-$("l-prox").onclick = () => irPara(lei.pag + 1);
+$("l-ant").onclick = () => passo(-1);
+$("l-prox").onclick = () => passo(1);
+$("l-girar").onclick = () => { lei.meia = 0; guardaAjuste(-1, (ajuste(-1) + 1) % 4); guardaAjuste(-2, 0); desenha(); };
+$("l-meio").onclick = () => { lei.meia = 0; guardaAjuste(-2, lei.dupla ? 2 : 1); desenha(); };
+$("l-nitido").onclick = () => { nitido = !nitido; guarda.gravar("gab-nitido", nitido); desenha(); };
 $("l-mais").onclick = () => { lei.zoom = Math.min(4, lei.zoom * 1.25); desenha(); };
 $("l-menos").onclick = () => { lei.zoom = Math.max(0.5, lei.zoom / 1.25); desenha(); };
 $("l-pin").onclick = async () => {
@@ -760,13 +822,13 @@ $("l-rolo").addEventListener("touchend", ev => {
   if (!toque) return;
   const dx = ev.changedTouches[0].clientX - toque[0], dy = ev.changedTouches[0].clientY - toque[1];
   const rolo = $("l-rolo");
-  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && rolo.scrollWidth <= rolo.clientWidth + 2) irPara(lei.pag + (dx < 0 ? 1 : -1));
+  if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2 && rolo.scrollWidth <= rolo.clientWidth + 2) passo(dx < 0 ? 1 : -1);
   toque = null;
 }, { passive:true });
 addEventListener("keydown", ev => {
   if ($("leitor").hidden) return;
-  if (ev.key === "ArrowRight") irPara(lei.pag + 1);
-  if (ev.key === "ArrowLeft") irPara(lei.pag - 1);
+  if (ev.key === "ArrowRight") passo(1);
+  if (ev.key === "ArrowLeft") passo(-1);
   if (ev.key === "Escape") fecharLeitor();
 });
 addEventListener("resize", () => { if (!$("leitor").hidden) desenha(); });

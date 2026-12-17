@@ -163,7 +163,7 @@
     </div>
   </div>
 </main>
-<footer>Desenvolvido por Kamei Flow · versão 9</footer>
+<footer>Desenvolvido por Kamei Flow · versão 10</footer>
 
 <div id="leitor" hidden>
   <div class="barra">
@@ -752,15 +752,46 @@ function limpa(tela) {
   const corte = (hist, f) => { let s = 0; for (let v = 0; v < 256; v++) { s += hist[v]; if (s >= n * f) return v; } return 255; };
   const papel = h.map(x => corte(x, 0.5));
   if ((papel[0] + papel[1] + papel[2]) / 3 < 150) return;   // página escura (capa, foto): não mexe
-  const preto = Math.min(70, Math.min(...h.map(x => corte(x, 0.01))));
+  // cópia apagada (a tinta mais escura ainda é cinza): puxa o cinza para o preto
+  const tinta = Math.min(...h.map(x => corte(x, 0.01))), fraca = tinta > 70;
+  const preto = Math.min(tinta, Math.min(...papel) * 0.62), forca = fraca ? 1.5 : 1.15;
   const lut = papel.map(p => {
-    const t = new Uint8ClampedArray(256), topo = Math.max(preto + 40, p * 0.9);
-    for (let v = 0; v < 256; v++) t[v] = 255 * Math.pow(Math.max(0, Math.min(1, (v - preto) / (topo - preto))), 1.15);
+    const t = new Uint8ClampedArray(256), topo = Math.max(preto + 40, p * (fraca ? 0.96 : 0.9));
+    for (let v = 0; v < 256; v++) t[v] = 255 * Math.pow(Math.max(0, Math.min(1, (v - preto) / (topo - preto))), forca);
     return t;
   });
   for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
   c.putImageData(img, 0, 0);
 }
+// Mede quanto a página foi copiada torta (em graus): as linhas de texto ficam mais "juntas" no ângulo certo
+const mini = document.createElement("canvas");
+function torto(tela, x0, w) {
+  const W = 320, H = Math.round(tela.height * W / w);
+  if (H < 50 || H > 1200) return 0;
+  mini.width = W; mini.height = H;
+  const c = mini.getContext("2d", { willReadFrequently: true });
+  c.drawImage(tela, x0, 0, w, tela.height, 0, 0, W, H);
+  let d;
+  try { d = c.getImageData(0, 0, W, H).data; } catch { return 0; }
+  const mx = Math.round(W * 0.07), my = Math.round(H * 0.04), xs = [], ys = [];
+  for (let y = my; y < H - my; y++) for (let x = mx; x < W - mx; x++) {
+    const i = (y * W + x) * 4;
+    if (d[i] + d[i + 1] + d[i + 2] < 480) { xs.push(x - W / 2); ys.push(y); }
+  }
+  if (xs.length < 300 || xs.length > W * H * 0.35) return 0;
+  const linhas = new Uint32Array(H + 120);
+  const nota = g => {
+    const t = Math.tan(g * Math.PI / 180); linhas.fill(0);
+    for (let k = 0; k < xs.length; k++) linhas[Math.round(ys[k] + xs[k] * t) + 60]++;
+    let s = 0; for (let k = 0; k < linhas.length; k++) s += linhas[k] * linhas[k];
+    return s;
+  };
+  let melhor = 0, topo = nota(0); const reta = topo;
+  for (let g = -9; g <= 9; g += 0.5) { const s = nota(g); if (s > topo) { topo = s; melhor = g; } }
+  for (let g = melhor - 0.375; g <= melhor + 0.376; g += 0.125) { const s = nota(g); if (s > topo) { topo = s; melhor = g; } }
+  return Math.abs(melhor) >= 0.5 && Math.abs(melhor) <= 8.6 && topo >= reta * 1.1 ? melhor : 0;
+}
+const graus = new WeakMap();
 const fundo = document.createElement("canvas");
 async function desenha() {
   const doc = lei.doc, num = lei.pag;
@@ -786,7 +817,19 @@ async function desenha() {
   const lw = lei.dupla ? Math.round(fundo.width / 2) : fundo.width;
   tela.width = lw; tela.height = fundo.height;
   tela.style.width = larg + "px"; tela.style.height = (larg * base.height / bl) + "px";
-  tela.getContext("2d").drawImage(fundo, lei.meia ? fundo.width - lw : 0, 0, lw, fundo.height, 0, 0, lw, fundo.height);
+  const x0 = lei.meia ? fundo.width - lw : 0, ct = tela.getContext("2d");
+  let g = 0;
+  if (nitido) {
+    const mapa = graus.get(doc) || graus.set(doc, {}).get(doc), k = num + "|" + lei.meia + "|" + rotation + "|" + lei.dupla;
+    g = mapa[k] ??= torto(fundo, x0, lw);
+  }
+  if (g) {
+    ct.fillStyle = "#fff"; ct.fillRect(0, 0, lw, tela.height);
+    ct.save(); ct.translate(lw / 2, tela.height / 2); ct.rotate(g * Math.PI / 180);
+    ct.drawImage(fundo, x0, 0, lw, fundo.height, -lw / 2, -tela.height / 2, lw, fundo.height);
+    ct.restore();
+  } else ct.drawImage(fundo, x0, 0, lw, fundo.height, 0, 0, lw, fundo.height);
+  lei.graus = g;
   $("l-pag").textContent = lei.pag + (lei.dupla ? (lei.meia ? "b" : "a") : "") + " / " + doc.numPages;
   $("l-ant").disabled = lei.pag <= 1 && !lei.meia;
   $("l-prox").disabled = lei.pag >= doc.numPages && (!lei.dupla || lei.meia === 1);
